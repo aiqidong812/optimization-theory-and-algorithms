@@ -1,0 +1,16 @@
+# 原始数据集与缓存（约 1.5 GB，按 README 步骤 1 自行下载/生成）
+data/
+logs/
+
+# Python 中间产物
+__pycache__/
+*.py[cod]
+
+# LaTeX 编译中间产物（main.pdf 保留）
+report/tex/*.aux
+report/tex/*.log
+report/tex/*.out
+report/tex/*.toc
+
+# 试跑/废弃记录
+results/deprecated/

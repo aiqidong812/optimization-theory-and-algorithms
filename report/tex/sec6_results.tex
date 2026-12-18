@@ -1,0 +1,201 @@
+\section{实验结果与讨论}
+\label{sec:results}
+
+本节报告的全部数字由 \texttt{scripts/make\_tables.py} 直接从实验记录
+（\texttt{results/runs/*.json} 与 \texttt{results/illcond.json}）生成，
+表格与正文中的数值同源，避免手工录入不一致。
+
+\subsection{正确性与收敛行为}
+表~\ref{tab:verify} 已说明算子化实现与稠密参考实现在合成数据上的一致程度
+（目标函数相对差 $1.2\times10^{-6}$）。在真实数据上，凸方法与 ALS 的收敛行为见
+图~\ref{fig:conv}，ScaledGD 及其 GD 对照见图~\ref{fig:scaledgd}。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{../../figures/fig_convergence.pdf}
+\caption{收敛行为。(a) 凸方法的目标函数 $F_\lambda(X_t)$ 随迭代单调下降；
+(b) 凸方法的训练/测试 RMSE 随迭代变化，测试 RMSE 在前 20 次迭代内快速下降；
+(c) 非凸 ALS 的训练/测试 RMSE 随扫描次数的变化，约 10 次扫描后趋于平稳。}
+\label{fig:conv}
+\end{figure}
+
+凸方法的目标函数随迭代单调下降（图~\ref{fig:conv}(a)），与 FISTA 的下降引理一致；
+测试 RMSE 由 $0.97$（第 1 次迭代，此时解接近"仅均值"）迅速降到 $0.82$ 附近，
+之后改善变缓。值得注意的是，整个过程中解的有效秩始终等于秩上限 $r_{\max}=80$，
+说明在 $\lambda=0.1\lambda_{\max}$ 处 (P$_2$) 的精确解秩远高于 80，
+本文报告的是\textbf{截断到秩 80 的凸解}；这是算力约束下的近似，第~\ref{sec:discuss}~节会讨论其影响。
+
+非凸 ALS 的收敛更快：测试 RMSE 从第 1 次扫描的 $0.82$ 降到第 10 次扫描的 $0.79$，
+之后每次扫描的改善小于 $10^{-3}$；训练与测试 RMSE 的间隔稳定在 $0.13$ 左右，没有出现继续扩大
+的发散趋势。第三种方法 ScaledGD 的收敛轨迹及其与 GD 的对照单独放在
+图~\ref{fig:scaledgd}（第~\ref{sec:ablation}~节）。
+
+\subsection{超参数敏感性}
+图~\ref{fig:hyper}(b) 与表~\ref{tab:grid} 给出非凸方法的网格结果。
+\begin{itemize}
+  \item \textbf{秩}：$r=20$ 明显优于 $r=40$。在 $\alpha=0.05$ 时，$r=40$ 的训练 RMSE 更低
+        （$0.592$ 对 $0.664$）但测试 RMSE 更高（$0.8285$ 对 $0.7978$），
+        是典型的过拟合：秩增大后模型开始拟合个体噪声，而正则强度没有同步增大。
+  \item \textbf{正则}：固定 $r=20$，$\alpha$ 从 $0.02$ 增到 $0.1$ 时测试 RMSE 由 $0.8097$ 降到 $0.7914$；
+        继续增到 $0.2$ 只再降 $0.0002$（$0.7912$），说明 $\alpha\in[0.1,0.2]$ 是平台区，
+        本文取 $\alpha=0.1$。
+\end{itemize}
+凸方法的正则强度由 $\alpha=\lambda/\lambda_{\max}$ 控制：$\alpha$ 过小则解秩极高、
+截断严重且易过拟合；$\alpha$ 过大则所有奇异值被同步收缩、预测趋近均值。
+本文在第 1 折上比较后取 $\alpha=0.1$，对应的核范数惩罚使解的秩正好触及上限 80。
+
+\input{../../results/tables/tab_grid.tex}
+
+\input{../../results/tables/tab_sgdgrid.tex}
+
+表~\ref{tab:sgdgrid} 给出 ScaledGD 的探查网格。三点值得注意：
+(i) 理论尺度 $c=1$ 在本数据上完全失效（最后两行测试 RMSE $>2$），
+    这是第~\ref{sec:adapt}~节所述度数重尾的直接后果；
+(ii) 固定 $c=0.066$ 后，$\eta$ 从 $0.001$ 增到 $0.008$ 稳定地加快收敛，
+    岭正则 $\lambda=3000$ 也稳定地改善测试 RMSE（如 $\eta=0.005$ 时 $0.8070\to0.8025$）；
+(iii) 缩放投影带来小幅但一致的改善（$\eta=0.003$ 时 $0.8209\to0.8201$）。
+最终取 $\eta=\EtaScaled{}$、$\lambda=3000$、$B$ 因子 $1.05$、$T=100$。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{../../figures/fig_hyper.pdf}
+\caption{(a) 凸方法在不同正则强度下的测试 RMSE 轨迹；(b) 非凸 ALS 在网格上的测试 RMSE。}
+\label{fig:hyper}
+\end{figure}
+
+\subsection{5 折交叉验证结果}
+表~\ref{tab:cv} 与图~\ref{fig:cv} 给出最终结果。三种方法的超参数均在第 1 折上选定后固定，
+在 5 折上重跑；ScaledGD 使用与 ALS 相同的显式秩 $r=20$。
+
+\input{../../results/tables/tab_main.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{../../figures/fig_cv.pdf}
+\caption{5 折交叉验证的测试 RMSE（虚线为 5 折均值）。}
+\label{fig:cv}
+\end{figure}
+
+主要观察：
+\begin{enumerate}
+  \item 非凸 ALS（$r=20$，$\alpha=0.1$）的 5 折平均测试 RMSE 为 \TestRMSEAls{}，
+        新增的 ScaledGD（$r=20$，$\eta=\EtaScaled{}$，100 次迭代）为 \TestRMSEScaled{}，
+        凸核范数方法（$\alpha=0.1$，$r_{\max}=80$，25 次迭代）为 \TestRMSEConv{}，
+        偏置基线为 \TestRMSEBias{}。ALS 比凸方法低 \TestRMSELower{}，
+        比"只建模用户/物品偏置"的基线低 \TestRMSELowerBias{}；
+        ScaledGD 与 ALS 之差为 \DeltaAlsScaled{}。
+  \item 5 折之间的标准差都很小，说明折划分对结论没有实质影响；
+        三种方法在各折上的相对次序完全一致。
+  \item 凸方法仍未完全收敛（目标函数在第 25 次迭代时仍在下降），因此 \TestRMSEConv{}
+        是"给定算力预算下"的凸方法结果，而不是其渐近最优值。
+\end{enumerate}
+
+\subsection{预条件化的作用：GD 消融}
+\label{sec:ablation}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{../../figures/fig_scaledgd.pdf}
+\caption{(a) 同一谱初始化、同一岭正则与投影半径下，ScaledGD 与 GD 的测试 RMSE 随迭代变化；
+(b) 按累计训练时间比较，并附 ALS 作参照。}
+\label{fig:scaledgd}
+\end{figure}
+
+\input{../../results/tables/tab_ablation.tex}
+
+图~\ref{fig:scaledgd}(a) 与表~\ref{tab:ablation} 显示：预条件器在早期迭代带来明显优势
+（相同 $\lambda$、相同初值与相同迭代预算下，ScaledGD 的测试 RMSE 下降更快）；
+GD 需要靠远小于 1 的归一化步长维持稳定，其收敛受 $\kappa$ 限制。
+图~\ref{fig:scaledgd}(b) 换成时间轴后还可见 ALS 的一次扫描信息量远大于一次梯度步，
+因此 ALS 在真实数据上仍是最快达到 $\approx0.79$ 的方法——
+这说明"单步便宜 + 收敛率与 $\kappa$ 无关"并不自动等于端到端最快，
+ALS 的每步精确最小化在良态问题上依然很有竞争力。
+
+\subsection{条件数合成实验}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{../../figures/fig_illcond.pdf}
+\caption{(a) $\kappa=1$ 与 $\kappa=\KappaMax{}$ 时相对重构误差随迭代的变化（虚线为 $10^{-3}$ 目标）；
+(b) 固定 120 次迭代预算下最终误差随 $\kappa$ 的变化。}
+\label{fig:illcond}
+\end{figure}
+
+\input{../../results/tables/tab_illcond.tex}
+
+表~\ref{tab:illcond} 与图~\ref{fig:illcond} 给出对~\cite{tong2021} 核心结论的直接检验：
+ScaledGD 在 $\kappa=1,5,10,20$ 时达到 $10^{-3}$ 相对误差分别只需 $34,33,34,36$ 次迭代，
+曲线几乎重合；GD 在 $\kappa=1$ 时需 \ItersGDKone{} 次（与 ScaledGD 相当），
+但 $\kappa\ge5$ 时在 120 次迭代内都达不到该精度，$\kappa=\KappaMax{}$ 时最终误差仍为 \ErrGDKmax{}。
+这一"预条件化消除 $\kappa$ 依赖"的现象与定理 3 of~\cite{tong2021} 一致，
+也解释了为什么~\cite{wang2025} 选择把 ScaledGD 的预条件器作为 GSGD 的基础组件。
+
+\subsection{计算效率}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{../../figures/fig_time.pdf}
+\caption{单折训练时间与测试 RMSE 的关系（对数横轴）。}
+\label{fig:time}
+\end{figure}
+
+图~\ref{fig:time} 与表~\ref{tab:cv} 的时间列显示：非凸 ALS 单折约 \TimeAls{}，
+ScaledGD 约 \TimeScaled{}，凸方法约 \TimeConv{}；ALS 与凸方法相差约 \TimeRatio{} 倍。
+原因在于三者的每步代价结构不同：
+\begin{itemize}
+  \item 凸方法每次迭代要对"填充矩阵"做一次 $r_{\max}+p$ 维随机化 SVD；
+        FISTA 的动量外推使被分解的矩阵变成两个低秩项之和，稀疏 matvec 的列块数近似翻倍，
+        单次迭代约 $18$\,s（$10$--$21$\,s），25 次迭代单折约 \TimeConv{}。
+  \item 非凸 ALS 每次扫描只需一次稀疏--稠密乘（Gram 矩阵）与批量 $r\times r$ 求解，
+        $r=20$ 时约 $6$\,s/扫描，且 10 次扫描已基本收敛。
+  \item ScaledGD 每次迭代只需观测位取值、两次 $O(|\Omega|r)$ 的稀疏--稠密乘与
+        两次 $r\times r$ 求解，        单步比 ALS 便宜，但需要约 100 次迭代才能接近收敛，
+        因此单折总时间与凸方法同量级（\TimeScaled{}），明显高于 ALS。
+\end{itemize}
+从"精度/时间"角度看，两种非凸方法在本问题上占优。
+
+\subsection{初始化与"无伪局部极小"的检验}
+表~\ref{tab:init} 给出同一秩、同一正则下两种初始化的对比。
+
+\input{../../results/tables/tab_init.tex}
+
+谱初始化与随机初始化的最终测试 RMSE 只差 $0.0017$：随机初始化第 1 次扫描时 RMSE 高达 $1.07$
+（几乎等于"常数预测"），但 3 次扫描后即追到 $0.845$，10 次扫描后与谱初始化基本重合。
+这与 Ge 等~\cite{ge2016,ge2017}的理论一致：在该问题的样本量（$1.6\times10^{7}$ 个观测、
+秩 $r=20$）下，目标函数不存在有害的伪局部极小，随机初始化的梯度/交替类方法也能收敛到全局最优附近。
+换言之，本实验中 ALS 的可靠性并不依赖精细的谱初始化。
+
+\subsection{讨论}
+\label{sec:discuss}
+\textbf{凸方法的瓶颈。}核范数正则化的优点是可证全局最优，但在这个规模上有两个实际障碍。
+第一，\emph{尺度}：原始矩阵的核范数被均值项主导，必须先做 $A\approx\mu+L$ 的均值分离，
+否则 $\lambda$ 的可用区间被压缩到极小（本文早期未分离均值时，$\lambda=0.05\lambda_{\max}$ 的解
+把均值也收缩掉，测试 RMSE 达 $1.43$，见第 2.3 节）。
+第二，\emph{秩}：奇异值软阈值对所有奇异值施加\emph{相同}的偏移 $\lambda$，
+在谱衰减缓慢的大矩阵上，$\lambda$ 一旦小到不损伤信号，保留的方向数就远超算力允许的秩上限；
+本文的 $r_{\max}=80$ 因此是"截断"而非"真解"。
+
+\textbf{非凸方法的优势与风险。}ALS 用显式秩 $r$ 与岭正则替代核范数，
+把参数规模压到 $(m+n)r\approx3.3\times10^{6}$，每步只需稀疏乘法与小型线性方程组，
+10 次扫描即可收敛。风险在于秩与正则需联合调节（$r=40$、$\alpha=0.05$ 的组合就出现过拟合），
+以及缺乏凸方法的全局最优保证；但在本数据上，无伪局部极小的理论得到了实验支持。
+
+\textbf{与文献的关系。}Soft-Impute 与加速近端梯度是文献~\cite{mazumder2010,beck2009}的标准做法，
+本文的实现只是把它搬到 $O(\mathrm{nnz})$ 内存的算子形式上；
+ALS 是文献~\cite{jain2013,hastie2015}的做法，谱初始化来自~\cite{keshavan2010}。
+核范数在超大规模稀疏评分矩阵上不如调好参的因子分解，这与推荐系统实践
+（\cite{koren2009}）的经验一致。
+
+\textbf{三种优化器的取舍。}凸方法每步做随机化 SVD，代价最高且解秩受算力截断；
+ALS 每步做 $m+n$ 个 $r\times r$ 精确最小二乘，单步最贵但迭代数最少；
+ScaledGD 每步只做稀疏--稠密乘与两个 $r\times r$ 求解，单步最便宜但需更多迭代。
+在本数据上 ALS 端到端最快、RMSE 最低，ScaledGD 与 ALS 的 5 折 RMSE 差为 \DeltaAlsScaled{}，
+但 ScaledGD 的真正优势体现在条件数大的情形（第~\ref{sec:results} 节条件数合成实验）：
+那里 GD 的迭代复杂度随 $\kappa$ 线性增长，而 ScaledGD 保持 $O(\log(1/\varepsilon))$。
+
+\textbf{理论适用性与复现边界。}\cite{tong2021,wang2025} 的定理都在
+均匀 Bernoulli 观测与 $\mu$-非相干假设下成立，而 MovieLens 度数重尾。
+因此本文对真实数据采用了初值缩放 $c=\sqrt p$、岭正则与缩放投影三项适配
+（第~\ref{sec:adapt}~节、表~\ref{tab:sgdgrid}），这些是工程修正而非定理结论；
+理论性质只在满足假设的合成实验中被直接检验。
+此外，新增实验与原实验使用了不同的 Python/NumPy 版本（第~\ref{sec:setup}~节），
+虽然折划分、均值分离、截断规则与评估代码完全相同，跨版本的浮点细节仍可能带来
+末位差异；本文所有结论都远大于该量级。

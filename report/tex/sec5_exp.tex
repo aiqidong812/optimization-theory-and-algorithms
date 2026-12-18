@@ -1,0 +1,99 @@
+\section{实验设置}
+\label{sec:setup}
+
+\subsection{数据集}
+使用 MovieLens 20M~\cite{harper2015}（\texttt{ml-20m}）的 \texttt{ratings.csv}，其统计量见
+表~\ref{tab:data}。下载的文件大小为 $198{,}702{,}078$ 字节，与服务器声明的
+\texttt{Content-Length} 一致；解压后按行统计的评分条数 $20{,}000{,}263$、用户数 $138{,}493$、
+电影数 $26{,}744$ 与官方 README 完全一致，且不存在重复的 (用户, 电影) 对，可直接放入稀疏矩阵。
+
+\begin{table}[htbp]
+\centering
+\caption{MovieLens 20M 数据集统计（本文实测）}
+\label{tab:data}
+\begin{tabular}{lr}
+\toprule
+项目 & 数值\\
+\midrule
+评分条数 $|\Omega|$ & 20{,}000{,}263\\
+用户数 $m$ & 138{,}493\\
+电影数 $n$ & 26{,}744\\
+矩阵元素总数 $mn$ & $3.704\times10^{9}$\\
+观测密度 & $0.540\%$\\
+评分取值 & $\{0.5,1.0,\dots,5.0\}$，均值 $3.5256$，标准差 $1.0424$\\
+训练集（4 折）条数 & 16{,}000{,}210\\
+测试集（1 折）条数 & 4{,}000{,}053\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{计算环境}
+单机环境：Intel Core i7-13650HX（14 核）、23.7\,GB 内存。原有凸方法/ALS 实验由
+Python 3.12.13、NumPy 2.5.5、SciPy 1.18.1 完成；本次新增的 ScaledGD 与合成实验在
+同一台机器的 Python 3.11.9、NumPy 2.4.6、SciPy 1.17.1 上完成（BLAS 多线程）。
+两批结果均为 CPU 上的 float32 稀疏矩阵运算，未使用 GPU；为保证可比性，
+新增方法沿用完全相同的折划分、均值分离、截断规则与评估代码。
+稀疏矩阵为 CSR 格式，训练矩阵 $1.6\times10^{7}$ 个非零元、约 190\,MB。
+
+\subsection{正确性验证}
+在把算法用到 2000 万条评分之前，先用合成低秩矩阵（$400\times200$，秩 4，密度 30\%，
+高斯噪声 $\sigma=0.2$）把算子化实现与稠密精确实现逐项比对，结果见表~\ref{tab:verify}。
+原有检查均通过：算子化 Soft-Impute 与"同秩上限的稠密 Soft-Impute"目标函数相对差 $1.2\times10^{-6}$、
+测试 RMSE 相差 $0.0005$；ALS 的批量闭式解与逐行显式最小二乘的解最大差 $6.7\times10^{-8}$。
+本次新增 ScaledGD 后又补了三项校验：单步更新与稠密显式梯度一致、
+因子可逆变换下的协变性、以及 GD 消融单步与稠密梯度一致（见表~\ref{tab:verify} 末三行）。
+
+\begin{table}[htbp]
+\centering
+\caption{合成数据上的正确性验证（与稠密/逐行实现对照）}
+\label{tab:verify}
+\begin{tabular}{lrr}
+\toprule
+检查项 & 算子/批量实现 & 参考实现\\
+\midrule
+Soft-Impute 目标函数（$\lambda=3$，秩上限 40） & 6316.5316 & 6316.5242\\
+Soft-Impute 测试 RMSE & 0.1312 & 0.1317\\
+Soft-Impute 迭代次数 & 63 & 127\\
+ALS 单行解的最大绝对偏差 & \multicolumn{2}{c}{$6.7\times10^{-8}$}\\
+观测位取值算子与 \texttt{einsum} 的偏差 & \multicolumn{2}{c}{$0$（逐位相同）}\\
+随机化 SVD 前 30 个奇异值的最大绝对误差 & \multicolumn{2}{c}{$2.75$（$\sigma_1=258.8$，相对 $1.1\%$）}\\
+ScaledGD 单步 $X_1$ 与稠密显式梯度的相对偏差 & \multicolumn{2}{c}{$5.8\times10^{-8}$}\\
+ScaledGD 在 $(WS,HS^{-\top})$ 下 $X_1$ 的相对偏差 & \multicolumn{2}{c}{$1.4\times10^{-15}$}\\
+GD 消融单步 $X_1$ 与稠密显式梯度的相对偏差 & \multicolumn{2}{c}{$3.7\times10^{-8}$}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{超参数搜索协议}
+\begin{itemize}
+  \item \textbf{凸方法}：$\lambda=\alpha\lambda_{\max}$，$\lambda_{\max}=815.7$（中心化训练矩阵的谱范数），
+        在第 1 折上搜索 $\alpha\in\{0.005,0.01,0.02,0.05\}$，秩上限 $r_{\max}=120$，
+        最多 40 次迭代，停机阈值 $\epsilon=10^{-4}$。
+  \item \textbf{非凸 ALS}：秩 $r\in\{10,20,40\}$，岭正则
+        $\lambda=\alpha\cdot\bar n_u$（$\bar n_u\approx115$ 为每用户平均评分数），
+        $\alpha\in\{0.02,0.05,0.1\}$，最多 20 次扫描。
+  \item \textbf{非凸 ScaledGD}：固定 $r=20$、初值缩放 $c=\sqrt p\approx0.066$、
+        岭正则 $\lambda=3000$ 与缩放投影半径因子 $1.05$，在第 1 折上搜索
+        $\eta\in\{0.001,0.003,0.005,0.008\}$ 及若干 $(\lambda,c,B)$ 组合
+        （完整网格见表~\ref{tab:sgdgrid}），选定 $\eta=\EtaScaled{}$、最多 100 次迭代后固定，
+        跑完 5 折。GD 消融沿用同一初始化、同一 $\lambda$、同一投影与迭代预算，
+        仅去掉预条件器，步长按 $\hat\sigma_1$ 归一化并取稳定范围内的 $\eta_{\rm GD}=0.3$。
+  \item 选定超参数后固定，跑完 5 折。所有实验使用相同折划分与相同预测截断规则。
+\end{itemize}
+
+\subsection{条件数合成实验协议}
+为在理论假设（独立均匀 Bernoulli 观测、$\mu$-非相干真值、无噪声）成立的设定下
+检验"收敛率与 $\kappa$ 无关"，另做一组小规模合成实验（脚本 \texttt{scripts/illcond.py}）：
+$n=200$、$r=5$，真值 $X_\star=U_\star\Sigma_\star V_\star^\top$ 的奇异值从 $1$ 线性降到 $1/\kappa$，
+$U_\star,V_\star$ 取自 i.i.d.\ 随机符号矩阵的左奇异向量；
+$\Omega$ 为独立 Bernoulli($p=0.2$) 采样；$\kappa\in\{1,5,10,20\}$。
+两种方法均用 $p^{-1}\Pom(X_\star)$ 的 top-$r$ SVD 谱初始化，取同一 $\eta=0.5$，
+各跑 120 次迭代，记录相对重构误差 $\Frob{X_t-X_\star}/\Frob{X_\star}$。
+这组实验不与 MovieLens 的 5 折 RMSE 混用，只用于验证理论性质。
+
+\subsection{基线}
+为给 RMSE 一个参照，报告两个不计入作业要求的基线：
+(i) 全局均值 $\hat A_{ij}=\mu$；
+(ii) 偏置模型 $\hat A_{ij}=\mu+b_u^{(i)}+b_i^{(j)}$，用带岭正则的交替最小二乘拟合
+（即文献~\cite{koren2009}中不含隐因子的基线预测器）。后者只利用用户/物品的平均打分倾向，
+是"低秩部分"必须超过的基准。

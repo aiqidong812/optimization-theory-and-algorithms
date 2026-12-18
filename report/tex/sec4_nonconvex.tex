@@ -1,0 +1,85 @@
+\section{非凸方法：双线性分解与交替最小二乘}
+\label{sec:nonconvex}
+
+\subsection{模型与闭式更新}
+把低秩矩阵参数化为 $X=UV^\top$（$U\in\R^{m\times r}$ 为用户因子，$V\in\R^{n\times r}$ 为物品因子），
+得到 (P$_3$)。$\Psi$ 关于 $(U,V)$ 联合非凸（双线性），但关于单个因子是凸二次函数，
+因此可以用交替最小二乘（ALS，亦称 alternating minimization）求解~\cite{jain2013}。
+
+固定 $V$ 时，$\Psi$ 关于 $U$ 按行解耦。记 $\Omega_i=\{j:(i,j)\in\Omega\}$，对第 $i$ 行有
+\begin{equation}
+u_i=\arg\min_{u\in\R^r}\ \sum_{j\in\Omega_i}(A_{ij}-v_j^\top u)^2+\lambda\norm{u}_2^2
+=\Bigl(\sum_{j\in\Omega_i}v_jv_j^\top+\lambda I_r\Bigr)^{-1}\sum_{j\in\Omega_i}A_{ij}v_j .
+\label{eq:als-row}
+\end{equation}
+对称地，固定 $U$ 时对每个物品 $j$ 解
+$\bigl(\sum_{i\in\Omega_{\cdot j}}u_iu_i^\top+\lambda I_r\bigr)v_j=\sum_{i\in\Omega_{\cdot j}}A_{ij}u_i$。
+这里 $\lambda$ 是岭正则，等价于在 (P$_3$) 的因子范数惩罚下做交替最小化，
+它同时保证 $r\times r$ 方程组非奇异，并抑制过拟合。
+
+\begin{algorithm}[htbp]
+\caption{谱初始化 + 交替最小二乘（ALS）}
+\label{alg:als}
+\begin{algorithmic}[1]
+\Require 观测矩阵 $A$，秩 $r$，正则 $\lambda>0$，扫描上限 $S$
+\Ensure $U\in\R^{m\times r}$，$V\in\R^{n\times r}$
+\State 求 $\Pom(A)$ 的前 $r$ 个奇异三元组 $(\hat U,\hat\sigma,\hat V)$
+       \Comment{谱初始化~\cite{keshavan2010}}
+\State $U\gets\hat U\operatorname{diag}(\hat\sigma^{1/2})$，
+       $V\gets\hat V\operatorname{diag}(\hat\sigma^{1/2})$
+\For{$s=1,\dots,S$}
+  \State 用 \eqref{eq:als-row} 并行更新所有 $u_i$（$i=1,\dots,m$）
+  \State 对称地更新所有 $v_j$（$j=1,\dots,n$）
+  \State 计算训练目标 $\Psi(U,V)$；若相对下降小于 $10^{-5}$ 则停止
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{计算技巧：Gram 矩阵的批量计算}
+朴素实现需要对每个用户单独求和 $\sum_{j\in\Omega_i}v_jv_j^\top$，共 $|\Omega|$ 次 $O(r^2)$ 的秩一更新，
+在 $|\Omega|=1.6\times10^7$ 时不可行。本文利用稀疏矩阵乘法批量完成：
+设 $P\in\{0,1\}^{m\times n}$ 为观测指示矩阵，$\mathcal{V}\in\R^{n\times r(r+1)/2}$ 的第 $(p,q)$ 列为
+$v_p\odot v_q$（$p\le q$，只算上三角），则
+\begin{equation}
+\Bigl[\sum_{j\in\Omega_i}v_jv_j^\top\Bigr]_{pq}=\bigl(P\mathcal{V}\bigr)_{i,(p,q)},
+\end{equation}
+一次稀疏--稠密乘法即得全部用户的 Gram 矩阵，再分块用 LAPACK 批量求解 \eqref{eq:als-row}。
+每侧更新的代价为
+\begin{equation}
+O\bigl(\mathrm{nnz}\cdot r^2/2+|\text{行数}|\cdot r^3\bigr),
+\end{equation}
+其中 $r^3$ 项来自 $m$（或 $n$）个 $r\times r$ 方程组的批量求解。
+实测 $r=20$ 时单次扫描（含两侧更新与评估）约 $6$\,s。
+
+\subsection{初始化与"无伪局部极小"}
+非凸方法的关键疑问是：ALS 会不会停在坏的局部极小？近年理论给出了否定回答。
+
+\begin{theorem}[{\cite{ge2016}}]
+对低秩矩阵填充的平方损失目标（在 $\mu$-非相干、观测位置均匀采样、
+样本量 $|\Omega|\gtrsim C\mu^2nr^2\log n$ 等条件下），
+目标函数的\emph{所有}局部极小都是全局极小，且不存在"伪"局部极小；
+进一步地，Ge、Jin 与 Zheng~\cite{ge2017}给出了统一的几何分析，
+证明在更一般的非凸低秩问题中，所有局部极小全局最优、所有鞍点严格鞍点。
+\end{theorem}
+严格鞍点性质意味着梯度类方法（包括从随机初始点出发）几乎必然逃离鞍点并收敛到全局最优。
+这解释了为什么在实际推荐系统中，简单的 ALS/SGD 分解如此可靠。
+
+本文在实验中直接检验该结论：在同一秩 $r$ 与同一正则 $\lambda$ 下，
+分别用\textbf{谱初始化}（$\Pom(A)$ 的前 $r$ 个奇异三元组，见算法~\ref{alg:als} 第 1 行）
+与\textbf{随机初始化}（独立高斯）启动 ALS，比较最终测试 RMSE 与收敛轨迹。
+若两者的最终 RMSE 在统计上无差别，则说明该问题在本文规模下确实不存在有害的伪局部极小。
+
+\subsection{与凸方法的关系}
+(P$_3$) 与 (P$_2$) 的联系在于核范数的变分表示
+\begin{equation}
+\nuc{X}=\min_{UV^\top=X}\tfrac12\bigl(\Frob{U}^2+\Frob{V}^2\bigr).
+\end{equation}
+因此对固定的 $r$，(P$_3$) 相当于"秩不超过 $r$"的核范数问题；而 (P$_2$) 不限制秩，
+通过 $\lambda$ 隐式控制秩。两者的差别在实践中很明显：
+\begin{itemize}
+  \item 凸方法对 $\lambda$ 敏感，且解秩随 $\lambda$ 连续变化，需要在大范围内搜索；
+        在 $m,n$ 极大、密度极低时，解的秩往往远大于可用算力所能承受的范围。
+  \item 非凸方法把秩作为显式超参数，$r=20$ 的模型只有 $(m+n)r\approx3.3\times10^{6}$ 个参数，
+        单次扫描即可显著降低误差，通常 10--20 次扫描收敛。
+\end{itemize}
+第~\ref{sec:results}~节用同一 5 折协议量化这一差别。

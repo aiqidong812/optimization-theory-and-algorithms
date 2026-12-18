@@ -1,0 +1,63 @@
+\appendix
+\section{代码结构与复现方法}
+
+全部代码在 \texttt{src/} 下，按"数据--线性代数--模型--实验"分层：
+
+\begin{itemize}
+  \item \texttt{mc/data.py}：读取 \texttt{ratings.csv}，用 \texttt{pandas.Categorical} 把
+        用户/电影 ID 编码为 $0,\dots,m-1$ 与 $0,\dots,n-1$，缓存为 \texttt{.npz}；
+        以固定种子（2026）生成 5 折划分并缓存，保证每次实验的折划分完全一致。
+  \item \texttt{mc/linalg.py}：实现"低秩 + 稀疏"算子 \texttt{sum\_lowrank\_sparse\_op}
+        （支持 FISTA 的两项外推）、随机化 SVD（含子空间热启动）、
+        以及批量计算低秩矩阵在指定位置取值的 \texttt{obs\_values}。
+  \item \texttt{mc/models.py}：\texttt{SoftImpute}（近端梯度 + FISTA + 自适应重启）、
+        \texttt{ALS}（谱/随机初始化 + Gram 技巧批量闭式解）、
+        \texttt{ScaledGD}（谱初始化 + 自适应预条件器 + 缩放投影；\texttt{precond=False} 即 GD 消融）、
+        \texttt{BiasBaseline}。
+  \item \texttt{scripts/study.py}：实验驱动。每个 (方法, 折, 超参数) 运行写成一个 JSON，
+        含逐迭代/逐扫描的历史、最终 RMSE/MAE、耗时与解矩阵的奇异值谱；
+        已存在的结果文件会自动跳过，因此中断后可续跑。
+  \item \texttt{scripts/illcond.py}：条件数合成实验，
+        输出 \texttt{results/illcond.json}。
+  \item \texttt{scripts/diag\_init.py}：谱初始化尺度与度数重尾诊断。
+  \item \texttt{cfg\_cv\_scaledgd.json}：ScaledGD 的 5 折配置与 GD 消融配置。
+  \item \texttt{cfg\_probe\_scaledgd*.json}：第 1 折超参探查配置。
+  \item \texttt{scripts/make\_tables.py}、\texttt{scripts/make\_figures.py}：
+        从 JSON 直接生成正文表格、正文宏（\texttt{macros.tex}）与图，
+        避免手工抄写数字造成的不一致。
+\end{itemize}
+
+复现命令（Windows PowerShell，工作目录为项目根目录）：
+
+\begin{verbatim}
+curl.exe -k -L -o data/ml-20m.zip \
+  https://files.grouplens.org/datasets/movielens/ml-20m.zip
+tar -xf data/ml-20m.zip -C data
+
+cd src
+python -m scripts.verify_small        # 合成数据正确性校验
+python -m scripts.inspect_data        # 数据体检（条数/重复/谱/耗时）
+python -m scripts.illcond                       # 条件数合成实验
+python -m scripts.study --cfg-file cfg_cv.json   # 原有凸/ALS 5 折（可续跑）
+python -m scripts.study --cfg-file cfg_cv_scaledgd.json  # ScaledGD 5 折+GD 消融
+python -m scripts.summarize
+python -m scripts.make_tables
+python -m scripts.make_figures
+
+cd ../report/tex
+xelatex main.tex && xelatex main.tex
+\end{verbatim}
+
+\section{单折训练耗时的来源}
+
+表~\ref{tab:cv} 的时间只统计"求解 + 评估"，不含数据读取（约 9\,s）。
+凸方法每次迭代的代价由三部分组成：随机化 SVD 的若干次稀疏 matvec
+（$1.6\times10^{7}$ 个非零元，$r_{\max}=80$ 时约 $0.8$\,s/列块）、
+构造填充矩阵时的 $|\Omega|\cdot r$ 次乘加、以及测试集的 RMSE 评估。
+非凸 ALS 每次扫描的代价主要是一次稀疏--稠密乘（Gram 矩阵，$r(r+1)/2=210$ 列）
+与 $m$（或 $n$）个 $r\times r$ 方程组的批量求解。
+在 $r=20$ 时单次扫描约 6\,s，而 $r=40$ 时约 22\,s（$r^2$ 与 $r^3$ 双重增长）。
+ScaledGD 每次迭代只需 $O(|\Omega|r)$ 的两次稀疏--稠密乘、两次 $r\times r$ 求解与
+$O(|\Omega|r)$ 的观测位取值，单步低于 ALS 的 $O(|\Omega|r^2/2)$，
+但收敛所需迭代数多，因此单折总时间与凸方法同量级；逐迭代耗时记录在
+\texttt{results/runs/*.json} 的 \texttt{history} 字段中。

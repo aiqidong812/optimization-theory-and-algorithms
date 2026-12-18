@@ -1,0 +1,14 @@
+\begin{table}[htbp]
+\centering
+\caption{初始化方式对 ALS 的影响（第 1 折，$r=20$，$\alpha=0.05$）}
+\label{tab:init}
+\small
+\begin{tabular}{lcccc}
+\toprule
+初始化 & 扫描次数 & 训练 RMSE & 测试 RMSE & 时间 (s)\\
+\midrule
+谱初始化 & 20 & 0.6638 & 0.7978 & 121\\
+随机初始化 & 20 & 0.6641 & 0.7995 & 127\\
+\bottomrule
+\end{tabular}
+\end{table}

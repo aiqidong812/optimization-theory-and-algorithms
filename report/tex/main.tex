@@ -1,0 +1,76 @@
+\documentclass[11pt,a4paper]{ctexart}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{amsthm}
+\theoremstyle{plain}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}[theorem]{引理}
+\theoremstyle{remark}
+\newtheorem{remark}{注}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\captionsetup{font=small,labelsep=quad}
+\setlist{itemsep=2pt,topsep=3pt,parsep=0pt}
+\renewcommand{\algorithmicrequire}{\textbf{输入:}}
+\renewcommand{\algorithmicensure}{\textbf{输出:}}
+\floatname{algorithm}{算法}
+
+\newcommand{\Pom}{\mathcal{P}_{\Omega}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\nuc}[1]{\left\lVert #1 \right\rVert_{*}}
+\newcommand{\Frob}[1]{\left\lVert #1 \right\rVert_{F}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Slam}{\mathcal{S}_{\lambda}}
+
+\input{macros}
+
+\title{\bfseries 低秩矩阵填充的凸与非凸方法：\\[2pt]
+MovieLens 20M 上的实现、优化与交叉验证}
+\author{最优化课程程序作业}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+矩阵填充（matrix completion）是推荐系统、传感器网络与图像修复中的核心问题：
+从极少量观测条目中恢复一个低秩矩阵。本文以 MovieLens 20M 数据集（20{,}000{,}263 条评分、
+138{,}493 名用户、26{,}744 部电影，观测密度仅 $0.54\%$）为对象，实现并比较了两类求解路线：
+（i）\emph{凸}的核范数正则化模型，用 Soft-Impute（近端梯度）配合 FISTA 加速与随机化 SVD 求解；
+（ii）\emph{非凸}的双线性分解模型，用谱初始化 + 交替最小二乘（ALS）求解，并辅以随机初始化的对照实验，
+以检验"无伪局部极小"理论；（iii）按教师建议补充的第二种非凸方法
+\emph{预条件梯度下降}（ScaledGD，即文献~\cite{wang2025} 中 GSGD 的无图特例），
+辅以普通 GD 消融与条件数可控的合成实验，检验"收敛率与条件数无关"这一理论性质。
+在完全相同的 5 折交叉验证协议下，非凸 ALS 取得 \TestRMSEAls{} 的测试 RMSE，
+ScaledGD 取得 \TestRMSEScaled{}，凸核范数方法取得 \TestRMSEConv{}，偏置基线为 \TestRMSEBias{}。
+本文还给出算子化实现（低秩 + 稀疏残差表示）的复杂度分析，使 $3.7\times10^{9}$ 元素的评分矩阵
+可以在单机 24\,GB 内存内以 $O(\mathrm{nnz}\cdot r)$ 的每次迭代代价求解，并讨论了凸松弛在此规模下的
+病态性与非凸方法的效率优势。
+\end{abstract}
+
+\input{sec1_intro}
+\input{sec2_problem}
+\input{sec3_convex}
+\input{sec4_nonconvex}
+\input{sec5_scaledgd}
+\input{sec5_exp}
+\input{sec6_results}
+\input{sec7_conclusion}
+
+\input{refs}
+\input{appendix}
+
+\end{document}

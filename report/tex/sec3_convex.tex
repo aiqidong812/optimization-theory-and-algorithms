@@ -1,0 +1,117 @@
+\section{凸方法：核范数正则化与 Soft-Impute}
+\label{sec:convex}
+
+\subsection{核范数：秩的凸包络}
+秩函数的最好凸替代是核范数。设 $\mathcal{B}=\{X:\norm{X}_2\le1\}$ 为单位谱范数球，
+$\operatorname{conv}$ 表示凸包。
+
+\begin{theorem}[{\cite[Thm.~1]{fazel2002}}]
+在 $\mathcal{B}$ 上，$\nuc{\cdot}$ 是 $\operatorname{rank}(\cdot)$ 的凸包络，即
+$\nuc{X}=\operatorname{conv}\operatorname{rank}(X)$ 对 $X\in\mathcal{B}$ 成立。
+\end{theorem}
+因此 (P$_2$) 是 (P$_1$) 的最紧凸松弛。Cand\`es 与 Recht~\cite{candes2009}进一步证明：
+若 $A$ 秩为 $r$、满足 $\mu$-非相干条件，且观测位置均匀随机、样本量满足
+$|\Omega|\gtrsim C\mu^{2}nr\log^{2}n$，则
+$\min\{\nuc{X}:\Pom(X)=\Pom(A)\}$ 的唯一最优解恰为 $A$。这给出了凸松弛的可靠性保证。
+
+\subsection{近端算子：奇异值软阈值}
+(P$_2$) 是"光滑项 + 非光滑凸正则"的复合优化问题，其核心是核范数的近端算子
+\begin{equation}
+\operatorname{prox}_{\lambda\nuc{\cdot}}(Z)=\arg\min_{X}\ \tfrac12\Frob{X-Z}^2+\lambda\nuc{X}.
+\end{equation}
+
+\begin{lemma}[奇异值软阈值]
+设 $Z=U\operatorname{diag}(\sigma)V^\top$ 为紧奇异值分解，则
+\begin{equation}
+\operatorname{prox}_{\lambda\nuc{\cdot}}(Z)=U\operatorname{diag}\bigl(\Slam(\sigma)\bigr)V^\top,
+\qquad [\Slam(\sigma)]_i=\max(\sigma_i-\lambda,0).
+\label{eq:svt}
+\end{equation}
+\end{lemma}
+\begin{proof}
+对任意 $X$，由 von Neumann 迹不等式 $\langle Z,X\rangle\le\sigma(Z)^\top\sigma(X)$，故
+\begin{equation}
+\begin{aligned}
+\tfrac12\Frob{X-Z}^2+\lambda\nuc{X}
+&=\tfrac12\Frob{Z}^2-\langle Z,X\rangle+\tfrac12\Frob{X}^2+\lambda\sum_i\sigma_i(X)\\
+&\ge\tfrac12\Frob{Z}^2+\sum_i\Bigl(\tfrac12\sigma_i(X)^2-\sigma_i(Z)\sigma_i(X)+\lambda\sigma_i(X)\Bigr).
+\end{aligned}
+\end{equation}
+右端是可分的标量问题 $\min_{x\ge0}\tfrac12x^2-(\sigma_i(Z)-\lambda)x$，其解为
+$x_i=\max(\sigma_i(Z)-\lambda,0)$。取 $X=U\operatorname{diag}(x)V^\top$ 时迹不等式取等号
+（因为 $U,V$ 与 $Z$ 的奇异向量对齐），故 \eqref{eq:svt} 达到下界，即为最优解。
+\end{proof}
+
+\subsection{Soft-Impute 算法}
+对 (P$_2$) 做近端梯度法。光滑部分 $f(X)=\tfrac12\Frob{\Pom(A-X)}^2$ 的梯度为
+$\nabla f(X)=-\Pom(A-X)$，且 $\Pom$ 是正交投影，故 $\nabla f$ 是 $1$-Lipschitz 的，
+步长可取 $1/L=1$。于是迭代为
+\begin{equation}
+X_{t+1}=\operatorname{prox}_{\lambda\nuc{\cdot}}\bigl(X_t+\Pom(A-X_t)\bigr)
+=\Slam\bigl(\underbrace{X_t+\Pom(A-X_t)}_{=:Z_t}\bigr).
+\label{eq:softimpute}
+\end{equation}
+这就是 Mazumder、Hastie 与 Tibshirani~\cite{mazumder2010}的 Soft-Impute。
+其直观含义是：把已观测位置替换为真实评分、未观测位置保留当前估计，得到"填满"的矩阵 $Z_t$，
+再对 $Z_t$ 做奇异值软阈值，从而把秩压下来。
+
+\begin{algorithm}[htbp]
+\caption{Soft-Impute（带 FISTA 加速与自适应重启）}
+\label{alg:softimpute}
+\begin{algorithmic}[1]
+\Require 观测矩阵 $A$（仅在 $\Omega$ 上非零），正则参数 $\lambda>0$，秩上限 $r_{\max}$，
+迭代上限 $T$，停机阈值 $\epsilon$
+\Ensure 低秩估计 $X=U\operatorname{diag}(d)V^\top$
+\State $X_0\gets0$，$\theta_0\gets1$，$Y_0\gets X_0$
+\For{$t=1,\dots,T$}
+  \State $Z_t\gets Y_{t-1}+\Pom(A-Y_{t-1})$ \Comment{填充：观测位真实值 + 未观测位当前估计}
+  \State 用随机化 SVD 求 $Z_t$ 的前 $r_{\max}$ 个奇异三元组 $(\tilde U,\tilde\sigma,\tilde V)$
+  \State $d\gets\max(\tilde\sigma-\lambda,0)$，$X_t\gets\tilde U\operatorname{diag}(d)\tilde V^\top$ \Comment{奇异值软阈值}
+  \State $\theta_{t+1}\gets\tfrac12\bigl(1+\sqrt{1+4\theta_t^2}\bigr)$，
+         $\beta_t\gets(\theta_t-1)/\theta_{t+1}$
+  \State $Y_t\gets X_t+\beta_t(X_t-X_{t-1})$ \Comment{FISTA 外推}
+  \If{$F_\lambda(X_t)>F_\lambda(X_{t-1})$}
+     \State 重启：$\theta_t\gets1$，$Y_t\gets X_t$ \Comment{函数值上升则丢弃动量}
+  \EndIf
+  \If{$|F_\lambda(X_t)-F_\lambda(X_{t-1})|\le\epsilon|F_\lambda(X_{t-1})|$}
+     \State \textbf{break}
+  \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{收敛性。}由于 $\nabla f$ 是 $1$-Lipschitz 的，近端梯度法满足
+$F_\lambda(X_{t+1})\le F_\lambda(X_t)-\tfrac12\Frob{X_{t+1}-X_t}^2$，目标函数单调下降；
+$F_\lambda$ 是正常闭凸函数且在最优解处有界，故任意聚点都是全局最优解，
+且 $F_\lambda(X_t)-F_\lambda(X^\star)=O(1/t)$~\cite{beck2009}。
+Mazumder 等~\cite{mazumder2010}针对 Soft-Impute 给出了同样的单调性与全局收敛结论
+（其定理 3：目标函数单调下降并收敛，任一极限点均为全局极小）。
+FISTA 的外推把 $O(1/t)$ 加速到 $O(1/t^2)$，自适应重启保证单调性并改善实际收敛速度~\cite{odonoghue2015}。
+注意：算法中的秩上限 $r_{\max}$ 只是计算截断，当收敛解的秩小于 $r_{\max}$ 时，
+所得即为 (P$_2$) 的精确解。
+
+\subsection{大规模实现：低秩 + 稀疏残差算子}
+\eqref{eq:softimpute} 需要对 $Z_t=U\operatorname{diag}(d)V^\top+R_t$ 做前 $r_{\max}$ 个奇异三元组，
+其中 $R_t=\Pom(A-X_t)$ 只在 $\Omega$ 上非零。直接构造 $Z_t$ 需要 $138{,}493\times26{,}744$
+的稠密矩阵（约 $14.8$\,GB，float32），不可行。本文把 $Z_t$ 表示成"低秩 + 稀疏"的形式，
+并实现算子
+\begin{equation}
+Z_t v=U\bigl(d\odot(V^\top v)\bigr)+R_t v,\qquad
+Z_t^\top u=V\bigl(d\odot(U^\top u)\bigr)+R_t^\top u,
+\end{equation}
+单次矩阵--向量乘代价为 $O(\mathrm{nnz}+(m+n)r)$，内存为 $O(\mathrm{nnz}+(m+n)r)$。
+在此基础上用随机化范围查找~\cite{halko2011}求前 $r_{\max}$ 个奇异三元组：
+取随机块 $\Omega_s\in\R^{n\times(r_{\max}+p)}$，做 $q$ 次幂迭代增强信号，QR 正交化得 $Q$，
+再对 $Q^\top Z_t$（通过 $Z_t^\top Q$ 转置得到）做小规模 SVD。
+由于相邻迭代的 $Z_t$ 高度相关，用上一步的 $V$ 作为初始子空间（热启动）可显著降低所需幂迭代次数。
+总代价：每次迭代
+\begin{equation}
+O\bigl(\mathrm{nnz}\cdot(r_{\max}+p)\cdot q+(m+n)(r_{\max}+p)^2\bigr),
+\end{equation}
+实测 $r_{\max}=80$ 时每次迭代约 $18$\,s（$10$--$21$\,s，单机、NumPy/SciPy）。
+
+\subsection{正则参数的选择}
+当 $\lambda\ge\lambda_{\max}:=\norm{\Pom(A-\mu\mathbf{1}\mathbf{1}^\top)}_2$ 时，
+\eqref{eq:svt} 把所有奇异值置零，解为 $X=0$（即预测恒为 $\mu$）。
+本文以 $\lambda=\alpha\lambda_{\max}$ 参数化，在第 1 折上网格搜索 $\alpha$。
+测得的中心化矩阵谱范数为 $\lambda_{\max}=\LamMax$。

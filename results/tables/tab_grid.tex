@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+\centering
+\caption{非凸 ALS 的超参数网格（第 1 折测试 RMSE；$\lambda=\alpha\cdot\bar n_u$，$\bar n_u\approx115$）}
+\label{tab:grid}
+\small
+\begin{tabular}{ccccccc}
+\toprule
+秩 $r$ & $\alpha$ & $\lambda$ & 扫描次数 & 训练 RMSE & 测试 RMSE & 时间 (s)\\
+\midrule
+20 & 0.02 & 2.30 & 20 & 0.6523 & 0.8097 & 125\\
+20 & 0.05 & 5.75 & 20 & 0.6638 & 0.7978 & 121\\
+20 & 0.1 & 11.50 & 20 & 0.6788 & 0.7914 & 125\\
+20 & 0.2 & 23.00 & 20 & 0.7028 & 0.7912 & 125\\
+40 & 0.05 & 5.75 & 20 & 0.5888 & 0.8285 & 352\\
+\bottomrule
+\end{tabular}
+\end{table}

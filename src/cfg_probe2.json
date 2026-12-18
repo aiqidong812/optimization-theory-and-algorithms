@@ -1,0 +1,5 @@
+[
+ {"method": "convex", "fold": 0, "alpha": 0.05, "rank": 60, "max_iter": 25},
+ {"method": "als", "fold": 0, "rank": 40, "alpha": 0.05, "max_sweeps": 20},
+ {"method": "als", "fold": 0, "rank": 20, "alpha": 0.05, "max_sweeps": 20, "init": "random", "seed": 7}
+]

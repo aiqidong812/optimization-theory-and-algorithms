@@ -1,0 +1,78 @@
+﻿\section{问题形式化与评价协议}
+
+\subsection{记号}
+记评分矩阵为 $A\in\R^{m\times n}$，$m=138{,}493$，$n=26{,}744$，元素总数 $mn\approx3.70\times10^{9}$。
+观测位置集合 $\Omega=\{(i,j):A_{ij}\ \text{被观测}\}$，$|\Omega|=20{,}000{,}263$，故观测密度
+$|\Omega|/(mn)=0.54\%$。投影算子 $\Pom:\R^{m\times n}\to\R^{m\times n}$ 定义为
+\begin{equation}
+[\Pom(X)]_{ij}=\begin{cases}X_{ij}, & (i,j)\in\Omega,\\ 0, & \text{否则}.\end{cases}
+\end{equation}
+以 $\sigma_1(X)\ge\sigma_2(X)\ge\cdots$ 记奇异值，$\nuc{X}=\sum_i\sigma_i(X)$ 为核范数，
+$\Frob{X}$、$\norm{X}_2$ 分别为 Frobenius 范数与谱范数。
+
+\subsection{精确恢复与带噪拟合}
+无噪声时，矩阵填充的"理想"模型是
+\begin{equation}
+\min_{X\in\R^{m\times n}}\ \operatorname{rank}(X)\quad\text{s.t.}\quad \Pom(X)=\Pom(A).
+\tag{P$_0$}
+\end{equation}
+秩函数取值离散且非凸，$\operatorname{rank}(X)\le r$ 的集合是非凸代数簇，
+极小化秩的矩阵填充与低秩逼近问题均为 NP 难~\cite{gillis2011}。
+实践中评分含有噪声，更合理的是带噪的惩罚形式
+\begin{equation}
+\min_{X\in\R^{m\times n}}\ F(X):=\tfrac12\Frob{\Pom(A-X)}^2+\lambda\operatorname{rank}(X),
+\tag{P$_1$}
+\end{equation}
+其中 $\lambda>0$ 平衡拟合与低秩程度。除（P$_0$）之外，本文还使用了
+其凸松弛
+\begin{equation}
+\min_{X\in\R^{m\times n}}\ F_{\lambda}(X):=\tfrac12\Frob{\Pom(A-X)}^2+\lambda\nuc{X},
+\tag{P$_2$}
+\end{equation}
+以及非凸的双线性分解形式
+\begin{equation}
+\min_{U\in\R^{m\times r},\,V\in\R^{n\times r}}\
+\Psi(U,V):=\tfrac12\Frob{\Pom(A-UV^\top)}^2+\tfrac{\lambda}{2}\bigl(\Frob{U}^2+\Frob{V}^2\bigr).
+\tag{P$_3$}
+\end{equation}
+第~\ref{sec:scaledgd}~节还会用相同的因子分解 $X=WH^\top$ 与相同的损失
+（乘上无偏缩放 $1/p$、改用预条件梯度下降求解）定义 (P$_4$)，
+它与此处的 (P$_3$) 只在优化器与正则尺度上不同。
+可以证明（P$_3$）与（P$_2$）的极小值关于秩的关系：
+对任意秩不超过 $r$ 的 $X$，$\nuc{X}=\min_{UV^\top=X}\tfrac12(\Frob{U}^2+\Frob{V}^2)$，
+因此 (P$_3$) 是关于 $U,V$ 的、秩不超过 $r$ 的核范数问题的重新参数化；
+而 (P$_2$) 是 (P$_1$) 的凸替代。两者的关系将在第~\ref{sec:nonconvex}~节讨论。
+
+\subsection{建模约定：均值分离}
+直接在原始评分上做核范数正则化会带来严重的尺度问题。可以估计
+\begin{equation}
+\nuc{\mu\mathbf{1}\mathbf{1}^\top}=\mu\sqrt{mn}\approx 3.53\times 60{,}800\approx2.1\times10^{5},
+\end{equation}
+即"全是均值"的秩一矩阵的核范数已达 $2\times10^5$ 量级。若取 $\lambda\approx300$，
+惩罚项 $\lambda\nuc{X}\approx6\times10^{7}$ 与整个残差平方和同阶，
+最优解会把均值分量一起收缩掉，预测值被压向 $0$（再截断到 $0.5$），测试 RMSE 反而劣于常数预测。
+这正是本文早期实验中 $\lambda=0.05\lambda_{\max}$ 却得到 RMSE $1.43$ 的原因。
+
+因此本文对三种方法采用完全相同的建模约定
+\begin{equation}
+A\approx \mu\mathbf{1}\mathbf{1}^\top + L,\qquad \mu=\frac{1}{|\Omega|}\sum_{(i,j)\in\Omega}A_{ij},
+\end{equation}
+只对低秩部分 $L$ 做填充：先把训练评分减去 $\mu$，在残差矩阵上求解 (P$_2$)、(P$_3$) 或 (P$_4$)，
+预测时再加回 $\mu$。这样 $\nuc{L}$ 的量级降为 $10^4$，$\lambda$ 有可解释的尺度，
+且三种方法处于同一模型类中，比较是公平的；预测值一律截断到 $[0.5,5]$。
+
+\subsection{评价标准：5 折交叉验证 RMSE}
+按作业要求，评价标准为 5 折交叉验证的均方根误差
+\begin{equation}
+\mathrm{RMSE}=\sqrt{\frac{1}{|\Omega_{\text{te}}|}\sum_{(i,j)\in\Omega_{\text{te}}}\bigl(\hat A_{ij}-A_{ij}\bigr)^2}.
+\end{equation}
+具体协议：
+\begin{enumerate}
+  \item 以固定随机种子（2026）对 $20{,}000{,}263$ 条评分做随机排列，取模 $5$ 划分为 5 折，
+        每折约 $4.0\times10^{6}$ 条，互不重叠；
+  \item 第 $k$ 折作为测试集 $\Omega_{\text{te}}^{(k)}$，其余 4 折（$1.6\times10^{7}$ 条）作为训练集；
+  \item 在训练集上求解模型，在测试集上计算 RMSE；预测值截断到评分区间 $[0.5,5]$（截断前后差别在结果表中一并报告）；
+  \item 报告 5 折的均值与标准差。超参数只在第 1 折上选择，然后固定超参数跑完 5 折。
+\end{enumerate}
+5 折划分按\emph{评分}随机划分（而非按用户），这是矩阵填充文献的标准做法，
+也是作业要求的"5 倍交叉验证 RMSE"的直接实现。

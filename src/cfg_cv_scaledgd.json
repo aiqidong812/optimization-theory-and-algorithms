@@ -1,0 +1,8 @@
+[
+ {"method": "scaledgd", "fold": 0, "rank": 20, "eta": 0.008, "lam": 3000.0, "init_scale": 0.066, "proj_radius": 1.05, "max_iter": 100},
+ {"method": "scaledgd", "fold": 1, "rank": 20, "eta": 0.008, "lam": 3000.0, "init_scale": 0.066, "proj_radius": 1.05, "max_iter": 100},
+ {"method": "scaledgd", "fold": 2, "rank": 20, "eta": 0.008, "lam": 3000.0, "init_scale": 0.066, "proj_radius": 1.05, "max_iter": 100},
+ {"method": "scaledgd", "fold": 3, "rank": 20, "eta": 0.008, "lam": 3000.0, "init_scale": 0.066, "proj_radius": 1.05, "max_iter": 100},
+ {"method": "scaledgd", "fold": 4, "rank": 20, "eta": 0.008, "lam": 3000.0, "init_scale": 0.066, "proj_radius": 1.05, "max_iter": 100},
+ {"method": "gd", "fold": 0, "rank": 20, "eta": 0.3, "lam": 3000.0, "init_scale": 0.066, "proj_radius": 1.05, "max_iter": 100}
+]

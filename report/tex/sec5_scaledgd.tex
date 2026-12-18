@@ -1,0 +1,154 @@
+\section{非凸方法 II：预条件梯度下降（ScaledGD）}
+\label{sec:scaledgd}
+
+\subsection{动机与文献关系}
+第~\ref{sec:nonconvex}~节的 ALS 每步把一个因子固定、对另一个因子求精确最小二乘解，
+单步代价高（每个用户/物品都要解 $r\times r$ 方程组）。
+另一端是普通梯度下降（GD）：单步只有两次稀疏--稠密乘，但收敛速率随真值矩阵的条件数
+$\kappa$ 线性变慢~\cite{tong2021}。Tong、Ma 与 Chi~\cite{tong2021}提出的
+\emph{Scaled Gradient Descent}（ScaledGD）在两者之间取得平衡：
+用随迭代自适应变化的 $r\times r$ 矩阵作预条件器，保持 GD 的低单步代价，
+同时把收敛率中与 $\kappa$ 的依赖去掉。
+
+教师建议参考的 Wang 等~\cite{wang2025} 研究的是\emph{带图侧信息}的矩阵填充，
+提出图正则化的 GSGD（Graph-regularized Scaled Gradient Descent）。
+其更新式 (8) 为
+\begin{equation}
+\begin{aligned}
+W_{t+1}&=W_t-\frac{\eta}{p}L_W\Pom(W_tH_t^\top-X_\star)H_t(H_t^\top H_t)^{-1},\\
+H_{t+1}&=H_t-\frac{\eta}{p}L_H\Pom(W_tH_t^\top-X_\star)^\top W_t(W_t^\top W_t)^{-1}.
+\end{aligned}
+\label{eq:gsgd}
+\end{equation}
+其中 $L_W=(1+\beta)I_m-\beta\mathcal A$、$L_H=(1+\beta)I_n-\beta\mathcal B$ 由
+图拉普拉斯之逆构造的高阶图矩阵 $\mathcal A,\mathcal B$ 给出。
+该文明确指出：\emph{在无图信息}（$\widetilde L_W=\widetilde L_H=0$，从而
+$L_W=I_m$、$L_H=I_n$）时，\eqref{eq:gsgd} 退化为 ScaledGD 的更新式 (3)，
+并且其样本复杂度也退化为 ScaledGD 的样本复杂度；论文的实验部分正是把
+ScaledGD 列为"无图对照基线"（与 GD、RGD、GRALS 等并列）。
+
+本作业的数据集只包含评分矩阵，不含用户/物品相似图，题目要求也未涉及侧信息，
+因此这里实现并评测的是这一\emph{无图特例} ScaledGD，而不擅自引入图信息改题；
+\cite{wang2025} 用作算法框架、理论结论与对照实验设计的一手依据，
+ScaledGD 的原始收敛定理则引自~\cite{tong2021}。
+
+\subsection{模型与更新规则}
+沿用 $A\approx\mu+L$ 的均值分离约定（下文 $A$ 均指减去 $\mu$ 后的训练残差矩阵），
+令 $p=|\Omega_{\rm tr}|/(mn)\approx0.00432$ 为训练集观测概率，考虑带岭正则的因子分解模型
+\begin{equation}
+\min_{W\in\R^{m\times r},\,H\in\R^{n\times r}}\
+\mathcal L(W,H)=\frac{1}{2p}\Frob{\Pom(A-WH^\top)}^2
++\frac{\lambda}{2}\bigl(\Frob{W}^2+\Frob{H}^2\bigr).
+\tag{P$_4$}
+\end{equation}
+$1/p$ 是 Bernoulli 采样模型下使 $\E[p^{-1}\Pom(X)]=X$ 的无偏缩放~\cite{tong2021}；
+$\lambda\ge0$ 是工程上抑制过拟合的岭项，$\lambda=0$ 时即为论文中的标准模型。
+记观测位残差稀疏矩阵 $S_t=\Pom(W_tH_t^\top-A)$，则
+\[
+\nabla_W\mathcal L=p^{-1}S_tH_t+\lambda W_t,\qquad
+\nabla_H\mathcal L=p^{-1}S_t^\top W_t+\lambda H_t .
+\]
+ScaledGD 用当前因子的 Gram 矩阵之逆作预条件器：
+\begin{equation}
+\begin{aligned}
+W_{t+1}&=W_t-\eta\,\nabla_W\mathcal L\,(H_t^\top H_t)^{-1},\\
+H_{t+1}&=H_t-\eta\,\nabla_H\mathcal L\,(W_t^\top W_t)^{-1}.
+\end{aligned}
+\label{eq:scaledgd}
+\end{equation}
+关闭预条件器（即把两个逆矩阵换成 $I_r$）就得到普通 GD，用于消融对照。
+
+\paragraph{为什么预条件化有效。}
+\eqref{eq:scaledgd} 对因子分解的非唯一性是\emph{协变}的：
+把 $(W_t,H_t)$ 换成 $(W_tQ,H_tQ^{-\top})$（$Q$ 为任意 $r\times r$ 可逆矩阵）时，
+$W_tH_t^\top$ 不变，且 $\nabla_W\mathcal L\mapsto\nabla_W\mathcal L\,Q^{-\top}$、
+$(H^\top H)^{-1}\mapsto Q^\top(H^\top H)^{-1}Q$，
+于是 $W_{t+1}\mapsto W_{t+1}Q$、$H_{t+1}\mapsto H_{t+1}Q^{-\top}$，
+$W_{t+1}H_{t+1}^\top$ 完全不变（普通 GD 没有这一性质）。
+也就是说，预条件器把搜索方向按因子的尺度重新归一化，
+使得病态（$\kappa$ 大）时小奇异值方向不会被迫使用极小步长。
+把 \eqref{eq:scaledgd} 展开到 $\eta$ 的一阶可得
+\begin{equation}
+W_{t+1}H_{t+1}^\top\approx W_tH_t^\top-\frac{\eta}{p}\bigl(S_t\Pi_{H_t}+\Pi_{W_t}S_t\bigr),
+\label{eq:scaledgd-x}
+\end{equation}
+其中 $\Pi_{H_t}=H_t(H_t^\top H_t)^{-1}H_t^\top$、$\Pi_{W_t}=W_t(W_t^\top W_t)^{-1}W_t^\top$
+是到因子列空间的正交投影，与因子的尺度无关；这正是"收敛率与 $\kappa$ 无关"的直观来源。
+本文在合成数据上校验了该协变性（相对偏差 $1.4\times10^{-15}$，见第~\ref{sec:setup}~节）。
+
+\begin{algorithm}[htbp]
+\caption{谱初始化 + ScaledGD（本文实现）}
+\label{alg:scaledgd}
+\begin{algorithmic}[1]
+\Require 中心化观测矩阵 $A$，观测集 $\Omega$，秩 $r$，步长 $\eta$，岭正则 $\lambda$，迭代上限 $T$
+\Ensure 因子 $W\in\R^{m\times r}$，$H\in\R^{n\times r}$
+\State $p\gets|\Omega|/(mn)$；求 $p^{-1}\Pom(A)$ 的前 $r$ 个奇异三元组 $(\hat U,\hat\Sigma,\hat V)$
+       \Comment{谱初始化~\cite{tong2021}}
+\State $W\gets c\,\hat U\hat\Sigma^{1/2}$，$H\gets c\,\hat V\hat\Sigma^{1/2}$
+       \Comment{$c$ 为真实数据上的初值缩放，见第~\ref{sec:adapt}~节}
+\For{$t=1,\dots,T$}
+  \State 取观测位 $S.data\gets\Pom(WH^\top-A)$ 的取值 \Comment{只替换 CSR 的 data，不重建结构}
+  \State $G_W\gets S@H/p+\lambda W$，$G_H\gets S^\top @W/p+\lambda H$
+        \Comment{两次稀疏--稠密乘}
+  \State $W\gets W-\eta\,G_W(H^\top H+\varepsilon I)^{-1}$，
+        $H\gets H-\eta\,G_H(W^\top W+\varepsilon I)^{-1}$
+  \State （可选）按 Proposition 1 of~\cite{tong2021} 做缩放投影，维持非相干性
+  \State 记录目标值、训练/测试 RMSE；目标函数相对下降 $<10^{-6}$ 则停止
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{理论保证}
+\begin{theorem}[{\cite[Theorem 3]{tong2021}}]
+设 $X_\star$ 是 $\mu$-非相干的秩 $r$ 矩阵，观测位置独立 Bernoulli($p$)，且
+$p\gtrsim C(\mu\kappa^2\vee\log(n_1\vee n_2))\,\mu r^2\kappa^2/(n_1\wedge n_2)$。
+取合适的缩放投影半径 $B$ 与步长 $0<\eta\le 2/3$，则在高概率下 ScaledPGD 的迭代满足
+\[
+\operatorname{dist}(F_t,F_\star)\le(1-0.6\eta)^t\,0.02\sigma_r(X_\star),
+\qquad
+\Frob{L_tR_t^\top-X_\star}\le(1-0.6\eta)^t\,0.03\sigma_r(X_\star).
+\]
+因此达到 $\varepsilon$-精度只需 $T=O(\log(1/\varepsilon))$ 次迭代，与 $\kappa$ 无关；
+而谱初始化的普通投影梯度下降需要 $O(\kappa\log(1/\varepsilon))$ 次，
+代价是 ScaledPGD 的样本复杂度上界中 $(\mu\vee\log n)$ 被换成 $(\mu\kappa^2\vee\log n)$
+（作者认为这一额外依赖是证明技巧的产物，数值实验未观察到样本复杂度退化）。
+\end{theorem}
+\cite{wang2025} 在带图信息的情形下把这一结论推广为 GSGD 的线性收敛
+（ Theorem 3.5、Remark 3.6）：图质量足够好时样本复杂度可低于 ScaledGD；
+无图时恰退回上述 ScaledGD 的复杂度。这些定理依赖均匀采样与非相干假设，
+MovieLens 的度数分布是重尾的，因此定理只能作为\emph{定性}
+（收敛速率对 $\kappa$ 不敏感）的依据，不能直接套用到真实数据的数值结论上；
+第~\ref{sec:setup}~节的合成实验专门用于在该假设成立的设定下检验这一性质。
+
+\subsection{真实数据上的适配与单步代价}
+\label{sec:adapt}
+直接把理论尺度 $c=1$ 用到 MovieLens 会失败。实测 $\Pom(A)$ 的前 20 个奇异值
+在除以 $p=0.00432$ 后为 $\hat\sigma_1\approx1.9\times10^5$，且前几个奇异向量
+集中在高评分数的用户/电影上（$\max_j\|H_{j,:}\|\approx195$），
+初始训练 RMSE 达 $64.1$；即使加上缩放投影，$\eta=0.1$ 跑 12 次迭代后训练 RMSE 仍为 $8.1$、
+测试 RMSE $2.18$（表~\ref{tab:sgdgrid} 最后两行）。原因是理论假设均匀 Bernoulli 采样与
+$\mu$-非相干，而 MovieLens 的用户度数中位数仅 $54$、最大 $7432$，电影度数最大 $53840$。
+
+为此做两项不改变算法结构的工程适配，并在第 1 折上公开调参过程：
+\begin{itemize}
+  \item \textbf{初值缩放} $c=\sqrt p\approx0.066$：因 $c^2/p=1$，
+        $W_0H_0^\top=\hat U\hat\Sigma\hat V^\top$ 恰为 $\Pom(A)$ 的 top-$r$ 截断，
+        即与 ALS 的谱初始化给出同一个初始矩阵（初始训练 RMSE 从 $64.1$ 降到 $0.94$）。
+        由上述协变性，这主要是改变因子的平衡尺度而非改变算法；
+        相应地 $\eta$ 需在 $p$ 的量级上选取。
+  \item \textbf{岭正则与缩放投影}：$\lambda$ 取 ALS 岭正则的 $1/p$ 倍量级
+        （$\lambda=3000\approx0.1\bar n_u/p$），并按~\cite{tong2021} Proposition 1
+        的闭式行裁剪维持非相干性（半径因子 $1.05$）。
+\end{itemize}
+GD 消融使用相同初始化、相同 $\lambda$ 与投影，仅去掉预条件器；
+其步长按 $\hat\sigma_1=\sigma_1(p^{-1}\Pom(A))$ 归一化（$\eta_{\rm GD}=0.3$ 已在稳定边界附近，
+$\eta_{\rm GD}=1$ 会发散），以保证两种方法的 $\eta$ 处于可比量纲。
+
+\paragraph{复杂度。}
+每次迭代需要：一次 $|\Omega|\cdot r$ 的观测位取值、两次稀疏--稠密乘
+（$S@H$ 与 $S^\top@W$，共 $O(|\Omega|r)$）、两次 $r\times r$ 线性方程组求解
+$O((m+n)r^2)$，以及可选的缩放投影 $O((m+n)r^2)$。
+内存为 $O(|\Omega|+(m+n)r)$：稀疏残差矩阵结构与转置视图只构造一次，
+每步原位替换 \texttt{data}。相比 ALS 的 $O(|\Omega|r^2/2+(m+n)r^3)$，
+ScaledGD 的单步代价低一个 $r$ 量级，但通常需要更多迭代；
+两者与凸方法每步随机化 SVD 的代价形成三个不同的"精度--时间"折中点。

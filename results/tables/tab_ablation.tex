@@ -1,0 +1,15 @@
+\begin{table}[htbp]
+\centering
+\caption{预条件化消融（第 1 折，$r=20$，$\lambda=3000$，同一谱初始化与同一投影半径）。
+GD 步长按 $\hat\sigma_1$ 归一化，$\eta_{\rm GD}=0.3$ 为其稳定上限附近。}
+\label{tab:ablation}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+方法 & 迭代数 & $t=10$ & $t=20$ & $t=40$ & $t=60$ & 最终 & 时间 (s)\\
+\midrule
+ScaledGD（预条件） & 100 & 0.8252 & 0.8104 & 0.8013 & 0.7982 & 0.7955 & 534\\
+GD（无预条件） & 100 & 0.8727 & 0.8400 & 0.8146 & 0.8048 & 0.7973 & 355\\
+\bottomrule
+\end{tabular}
+\end{table}
