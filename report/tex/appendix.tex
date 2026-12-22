@@ -20,8 +20,14 @@
   \item \texttt{scripts/illcond.py}：条件数合成实验，
         输出 \texttt{results/illcond.json}。
   \item \texttt{scripts/diag\_init.py}：谱初始化尺度与度数重尾诊断。
-  \item \texttt{cfg\_cv\_scaledgd.json}：ScaledGD 的 5 折配置与 GD 消融配置。
-  \item \texttt{cfg\_probe\_scaledgd*.json}：第 1 折超参探查配置。
+  \item \texttt{cfg\_cv.json}：凸方法与 ALS 的 5 折配置（另含凸方法 $\alpha=0.05$ 的第 1 折探查 1 条）；
+        \texttt{cfg\_bias.json}：偏置基线 5 折配置。
+  \item \texttt{cfg\_probe2.json}、\texttt{cfg\_probe\_als.json}：ALS 第 1 折探查配置
+        （随机初始化、rank40 各 1 条；$\alpha$ 网格 3 条）。
+  \item \texttt{cfg\_cv\_scaledgd.json}：ScaledGD 的 5 折最终配置与 GD（含投影）消融配置。
+  \item \texttt{cfg\_probe\_scaledgd.json}：ScaledGD 第 1 折探查的 11 个配置，加 GD 无投影对照 1 个配置。
+  \item \texttt{results/archive\_pre\_fix/runs/}：修订前 ScaledGD/GD 的 18 个运行记录，
+        只作溯源与前后对照，不参与汇总脚本。
   \item \texttt{scripts/make\_tables.py}、\texttt{scripts/make\_figures.py}：
         从 JSON 直接生成正文表格、正文宏（\texttt{macros.tex}）与图，
         避免手工抄写数字造成的不一致。
@@ -38,7 +44,11 @@ cd src
 python -m scripts.verify_small        # 合成数据正确性校验
 python -m scripts.inspect_data        # 数据体检（条数/重复/谱/耗时）
 python -m scripts.illcond                       # 条件数合成实验
+python -m scripts.study --cfg-file cfg_probe_scaledgd.json  # 第1折探查
+python -m scripts.study --cfg-file cfg_probe2.json  # ALS 探查
+python -m scripts.study --cfg-file cfg_probe_als.json  # ALS alpha 网格
 python -m scripts.study --cfg-file cfg_cv.json   # 原有凸/ALS 5 折（可续跑）
+python -m scripts.study --cfg-file cfg_bias.json  # 偏置基线 5 折
 python -m scripts.study --cfg-file cfg_cv_scaledgd.json  # ScaledGD 5 折+GD 消融
 python -m scripts.summarize
 python -m scripts.make_tables
@@ -47,6 +57,15 @@ python -m scripts.make_figures
 cd ../report/tex
 xelatex main.tex && xelatex main.tex
 \end{verbatim}
+其中 \texttt{python} 指 Python 3.11+，需要 \texttt{numpy}、\texttt{scipy}、\texttt{pandas}、\texttt{matplotlib}；
+在 Windows 控制台输出中文时需设置 \texttt{PYTHONUTF8=1}。\texttt{study.py} 会跳过已存在的、
+含 \texttt{test\_rmse} 的 JSON，因此重跑全套实验前需先清空（或移走）对应的结果文件。
+配置方面，\texttt{cfg\_probe\_scaledgd.json} 含第 1 折 ScaledGD 的 11 个探查配置与 1 个 GD 无投影对照；
+\texttt{cfg\_probe\_als.json} 含第 1 折 ALS 的 $\alpha$ 网格 3 条；
+\texttt{cfg\_probe2.json} 含 ALS 随机初始化和 rank40 两个探查配置，另有一条 convex $r=60$ 配置
+没有对应的结果文件（未留存），论文只引用有完整 JSON 记录的探查结果。
+\texttt{cfg\_cv.json}、\texttt{cfg\_bias.json}、\texttt{cfg\_cv\_scaledgd.json} 覆盖其余 5 折与消融运行；
+六个配置文件与 \texttt{results/runs/} 的 39 个 JSON 一一对应（除上述无结果文件的一条外）。
 
 \section{单折训练耗时的来源}
 

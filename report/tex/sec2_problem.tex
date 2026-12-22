@@ -16,8 +16,10 @@ $\Frob{X}$、$\norm{X}_2$ 分别为 Frobenius 范数与谱范数。
 \min_{X\in\R^{m\times n}}\ \operatorname{rank}(X)\quad\text{s.t.}\quad \Pom(X)=\Pom(A).
 \tag{P$_0$}
 \end{equation}
-秩函数取值离散且非凸，$\operatorname{rank}(X)\le r$ 的集合是非凸代数簇，
-极小化秩的矩阵填充与低秩逼近问题均为 NP 难~\cite{gillis2011}。
+秩函数取值离散且非凸，$\operatorname{rank}(X)\le r$ 的集合是非凸代数簇；
+带缺失数据的低秩逼近是 NP 难的：Gillis 与 Glineur~\cite{gillis2011} 证明，
+即使秩为 $1$，对加权低秩逼近（权重取 $0/1$ 即对应缺失数据）也难在任意给定精度内近似求解，
+零误差的特例即为（P$_0$）的可行性问题。
 实践中评分含有噪声，更合理的是带噪的惩罚形式
 \begin{equation}
 \min_{X\in\R^{m\times n}}\ F(X):=\tfrac12\Frob{\Pom(A-X)}^2+\lambda\operatorname{rank}(X),
@@ -48,10 +50,16 @@ $\Frob{X}$、$\norm{X}_2$ 分别为 Frobenius 范数与谱范数。
 \begin{equation}
 \nuc{\mu\mathbf{1}\mathbf{1}^\top}=\mu\sqrt{mn}\approx 3.53\times 60{,}800\approx2.1\times10^{5},
 \end{equation}
-即"全是均值"的秩一矩阵的核范数已达 $2\times10^5$ 量级。若取 $\lambda\approx300$，
-惩罚项 $\lambda\nuc{X}\approx6\times10^{7}$ 与整个残差平方和同阶，
-最优解会把均值分量一起收缩掉，预测值被压向 $0$（再截断到 $0.5$），测试 RMSE 反而劣于常数预测。
-这正是本文早期实验中 $\lambda=0.05\lambda_{\max}$ 却得到 RMSE $1.43$ 的原因。
+即"全是均值"的秩一矩阵的核范数已达 $2\times10^5$ 量级。取 $\lambda\approx300$ 时，
+仅均值分量的惩罚 $\lambda\nuc{\mu\mathbf{1}\mathbf{1}^\top}\approx6.4\times10^{7}$
+就约为中心化残差平方和 $\tfrac12\Frob{\Pom(A-\mu\mathbf{1}\mathbf{1}^\top)}^2\approx8.9\times10^{6}$ 的 7 倍。
+更具体地，若解的均值方向与 $\mathbf{1}\mathbf{1}^\top$ 对齐（均值分量在谱上占主导时成立），
+设解的整体均值为 $c$，把 (P$_2$) 的平稳条件沿 $\mathbf{1}\mathbf{1}^\top/\sqrt{mn}$ 投影得
+$\frac{|\Omega|}{\sqrt{mn}}(\mu-c)=\lambda$，即均值被拉低 $\lambda/(p\sqrt{mn})$：
+取 $\lambda=300$（$p\sqrt{mn}\approx263$）时约拉低 $1.14$，仅此一项就使均方误差增加 $1.14^2$，
+测试 RMSE 由常数预测 $\hat A\equiv\mu$ 的 $1.05$ 恶化到约 $1.55$；
+当 $\lambda\gtrsim p\mu\sqrt{mn}\approx927$ 时均值被整体收缩掉，预测被压向 $0$（再截断到 $0.5$），
+反而劣于常数预测。可见不分离均值时，核范数惩罚有相当一部分耗在收缩均值这一最大的奇异方向上。
 
 因此本文对三种方法采用完全相同的建模约定
 \begin{equation}
@@ -72,7 +80,10 @@ A\approx \mu\mathbf{1}\mathbf{1}^\top + L,\qquad \mu=\frac{1}{|\Omega|}\sum_{(i,
         每折约 $4.0\times10^{6}$ 条，互不重叠；
   \item 第 $k$ 折作为测试集 $\Omega_{\text{te}}^{(k)}$，其余 4 折（$1.6\times10^{7}$ 条）作为训练集；
   \item 在训练集上求解模型，在测试集上计算 RMSE；预测值截断到评分区间 $[0.5,5]$（截断前后差别在结果表中一并报告）；
-  \item 报告 5 折的均值与标准差。超参数只在第 1 折上选择，然后固定超参数跑完 5 折。
+  \item 报告 5 折的均值与标准差。超参数只在第 1 折上选择，然后固定超参数跑完 5 折；
+        因此第 1 折既参与选参又参与评估，其入选配置的 5 折均值带有轻微的选择偏差。
+        本文保留原始 5 折结果、不重做嵌套交叉验证，而是在第~\ref{sec:results}~节同时给出
+        不参与选参的第 2--5 折均值作为对照。
 \end{enumerate}
 5 折划分按\emph{评分}随机划分（而非按用户），这是矩阵填充文献的标准做法，
 也是作业要求的"5 倍交叉验证 RMSE"的直接实现。

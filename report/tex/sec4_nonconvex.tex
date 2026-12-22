@@ -4,7 +4,8 @@
 \subsection{模型与闭式更新}
 把低秩矩阵参数化为 $X=UV^\top$（$U\in\R^{m\times r}$ 为用户因子，$V\in\R^{n\times r}$ 为物品因子），
 得到 (P$_3$)。$\Psi$ 关于 $(U,V)$ 联合非凸（双线性），但关于单个因子是凸二次函数，
-因此可以用交替最小二乘（ALS，亦称 alternating minimization）求解~\cite{jain2013}。
+因此可以用交替最小二乘（ALS）求解。它属于交替最小化（alternating minimization）方法族，
+Jain 等~\cite{jain2013}对谱初始化 + 交替最小化的矩阵填充算法给出了收敛性与样本复杂度分析。
 
 固定 $V$ 时，$\Psi$ 关于 $U$ 按行解耦。记 $\Omega_i=\{j:(i,j)\in\Omega\}$，对第 $i$ 行有
 \begin{equation}
@@ -51,23 +52,49 @@ O\bigl(\mathrm{nnz}\cdot r^2/2+|\text{行数}|\cdot r^3\bigr),
 其中 $r^3$ 项来自 $m$（或 $n$）个 $r\times r$ 方程组的批量求解。
 实测 $r=20$ 时单次扫描（含两侧更新与评估）约 $6$\,s。
 
-\subsection{初始化与"无伪局部极小"}
-非凸方法的关键疑问是：ALS 会不会停在坏的局部极小？近年理论给出了否定回答。
+\subsection{初始化与局部极小}
+非凸方法的关键疑问是：ALS 会不会停在坏的局部极小？文献~\cite{ge2016,ge2017} 对特定的非凸低秩问题
+证明了所有局部极小都是全局极小，但二者的模型与本文的 (P$_3$) 并不相同。
 
-\begin{theorem}[{\cite{ge2016}}]
-对低秩矩阵填充的平方损失目标（在 $\mu$-非相干、观测位置均匀采样、
-样本量 $|\Omega|\gtrsim C\mu^2nr^2\log n$ 等条件下），
-目标函数的\emph{所有}局部极小都是全局极小，且不存在"伪"局部极小；
-进一步地，Ge、Jin 与 Zheng~\cite{ge2017}给出了统一的几何分析，
-证明在更一般的非凸低秩问题中，所有局部极小全局最优、所有鞍点严格鞍点。
+\begin{theorem}[Ge、Lee 与 Ma~\cite{ge2016}；按 arXiv:1605.07272v4 定理 5.3 表述]
+考虑对称半正定情形 $M=ZZ^\top$（$Z\in\R^{d\times r}$）与带正则目标
+\[
+f(X)=\tfrac12\sum_{(i,j)\in\Omega}\bigl[M_{ij}-(XX^\top)_{ij}\bigr]^2+\lambda R(X),\qquad
+R(X)=\sum_{i=1}^{d}r(\norm{X_i}),\quad r(t)=(|t|-\alpha)^4\mathbf{1}\{t\ge\alpha\}.
+\]
+若 $Z$ 满足非相干条件 $\norm{Z_i}\le\frac{\mu}{\sqrt{d}}\norm{Z}_F$ 且条件数
+$\kappa(Z)=\sigma_{\max}(Z)/\sigma_{\min}(Z)$ 有界（原文假设 1），观测位置均匀采样且
+$p\ge C\max\{\mu^6\kappa^{16}r^4,\ \mu^4\kappa^4r^6\}\,d^{-1}\log^{2}d$，
+取 $\alpha=32\mu\kappa r/\sqrt{d}$、$\lambda\ge\mu^2rp/\alpha^2$，则以高概率
+$f$ 的任意局部极小 $X$ 满足 $f(X)=0$，从而 $XX^\top=ZZ^\top=M$。
 \end{theorem}
-严格鞍点性质意味着梯度类方法（包括从随机初始点出发）几乎必然逃离鞍点并收敛到全局最优。
-这解释了为什么在实际推荐系统中，简单的 ALS/SGD 分解如此可靠。
 
-本文在实验中直接检验该结论：在同一秩 $r$ 与同一正则 $\lambda$ 下，
+\noindent 版本注记：NIPS 2016 正式版 9 页正文给出的精确版本是秩 1 的定理 4.2
+（$p\ge c\,\mu^6\log^{1.5}d/d$，$c$ 为绝对常数），上框采用 arXiv 版一般秩定理 5.3 的表述；
+原文只处理对称半正定情形，并注记非对称情形（$M=ZW^\top$）比对称情形更难。
+
+\begin{theorem}[Ge、Jin 与 Zheng~\cite{ge2017}]
+对非对称矩阵填充，考虑目标（原文式 (4)）
+\[
+\tfrac{1}{2p}\Frob{\Pom(UV^\top-M^\star)}^2+\tfrac18\Frob{U^\top U-V^\top V}^2
++\lambda_1\sum_i(\norm{e_i^\top U}-\alpha_1)_+^4+\lambda_2\sum_j(\norm{e_j^\top V}-\alpha_2)_+^4 .
+\]
+若 $M^\star$ 满足非相干条件（定义 4：行范数不超过 $\sqrt{\mu r/\min\{d_1,d_2\}}$ 等），
+观测位置均匀采样且 $p\ge\Omega\bigl(\mu^4r^6(\kappa^\star)^6\log d/\min\{d_1,d_2\}\bigr)$，
+则所有局部极小都是全局极小，所有鞍点都是严格鞍点（定理 4）。
+\end{theorem}
+
+两个定理都与 (P$_3$) 有差异：它们分别使用四次幂正则（后者还加平衡正则 $\Frob{U^\top U-V^\top V}^2$），
+而不是岭正则 $\frac{\lambda}{2}(\Frob{U}^2+\Frob{V}^2)$；都不含均值分离与预测截断；
+且都要求观测位置均匀随机——MovieLens 的评分由用户自选，用户/物品度数重尾
+（第~\ref{sec:adapt}~节），非相干与均匀采样假设无法直接验证。
+
+因此本文只把上述结论作为\emph{定性}参照，并在第 1 折上做如下对照实验：在同一秩 $r$ 与同一正则 $\lambda$ 下，
 分别用\textbf{谱初始化}（$\Pom(A)$ 的前 $r$ 个奇异三元组，见算法~\ref{alg:als} 第 1 行）
-与\textbf{随机初始化}（独立高斯）启动 ALS，比较最终测试 RMSE 与收敛轨迹。
-若两者的最终 RMSE 在统计上无差别，则说明该问题在本文规模下确实不存在有害的伪局部极小。
+与\textbf{随机初始化}（独立高斯，固定种子）启动 ALS，比较最终测试 RMSE 与收敛轨迹。
+需要强调：仅凭两种初始化得到相近的 RMSE，不能断言 MovieLens 数据上的目标函数不存在有害的伪局部极小——
+两种初始化可能落在同一个较差的局部极小，而且这里每种初始化只跑了一次、没有统计检验。
+当前实验条件下 ALS 对初始化具有一定鲁棒性，该现象与相关理论预期一致，但不能直接视为对理论定理的证明。
 
 \subsection{与凸方法的关系}
 (P$_3$) 与 (P$_2$) 的联系在于核范数的变分表示
@@ -78,7 +105,7 @@ O\bigl(\mathrm{nnz}\cdot r^2/2+|\text{行数}|\cdot r^3\bigr),
 通过 $\lambda$ 隐式控制秩。两者的差别在实践中很明显：
 \begin{itemize}
   \item 凸方法对 $\lambda$ 敏感，且解秩随 $\lambda$ 连续变化，需要在大范围内搜索；
-        在 $m,n$ 极大、密度极低时，解的秩往往远大于可用算力所能承受的范围。
+        在 $m,n$ 极大、密度极低时，精确解的秩可能超过算力所能承受的上限（本文实验中即触及上限 80）。
   \item 非凸方法把秩作为显式超参数，$r=20$ 的模型只有 $(m+n)r\approx3.3\times10^{6}$ 个参数，
         单次扫描即可显著降低误差，通常 10--20 次扫描收敛。
 \end{itemize}

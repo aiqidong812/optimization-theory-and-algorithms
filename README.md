@@ -15,9 +15,12 @@
 │   │   ├── data.py           # 数据读取、编码、5 折划分
 │   │   ├── linalg.py         # 低秩+稀疏算子、随机化 SVD、观测位取值
 │   │   └── models.py         # SoftImpute（FISTA）、ALS、ScaledGD/GD、偏置基线
-│   ├── cfg_cv.json           # 凸方法 / ALS 的 5 折配置
+│   ├── cfg_cv.json           # 凸方法 / ALS 的 5 折配置（另含凸 α=0.05 第 1 折探查 1 条）
+│   ├── cfg_bias.json         # 偏置基线 5 折配置
 │   ├── cfg_cv_scaledgd.json  # ScaledGD 的 5 折配置 + GD 消融配置
-│   ├── cfg_probe2.json       # 第 1 折超参数探查配置
+│   ├── cfg_probe2.json       # 第 1 折超参数探查配置（ALS 随机初始化 / rank40）
+│   ├── cfg_probe_als.json    # 第 1 折 ALS α 网格探查配置（3 个）
+│   ├── cfg_probe_scaledgd.json # 第 1 折 ScaledGD 探查配置（11 个）+ GD 无投影对照（1 个）
 │   └── scripts/
 │       ├── verify_small.py   # 合成数据正确性校验（对照稠密/逐行实现）
 │       ├── verify_results.py # 产物一致性核验
@@ -31,12 +34,14 @@
 │       └── make_figures.py   # 生成图（PDF/PNG）
 ├── results/
 │   ├── runs/*.json           # 每次运行的完整记录（含逐迭代历史、奇异值谱）
+│   ├── archive_pre_fix/      # 修订前 ScaledGD/GD 的 18 个原始记录（仅作溯源对照，不参与汇总）
 │   ├── illcond.json          # 条件数合成实验的逐迭代误差曲线
 │   ├── tables/*.tex          # 论文表格
 │   └── cv_summary.csv        # 5 折汇总
 ├── figures/                  # 论文用图（fig_*.pdf 供报告编译，fig_*.png 供网页预览）
-└── report/tex/               # 报告 LaTeX 源与编译好的 main.pdf
-                              # （sec5_scaledgd.tex 为 ScaledGD 理论与算法一节）
+├── report/tex/               # 报告 LaTeX 源与编译好的 main.pdf
+│                             # （sec5_scaledgd.tex 为 ScaledGD 理论与算法一节）
+└── AUDIT_REPORT.md           # 定向审查与修订报告（问题清单、修改与验证记录）
 ```
 
 ## 环境
@@ -58,11 +63,16 @@ cd src
 python -m scripts.verify_small
 
 # 3) 单折超参数探查（第 1 折）
-python -m scripts.study --cfg-file cfg_probe2.json
+python -m scripts.study --cfg-file cfg_probe_scaledgd.json   # ScaledGD 11 个配置 + GD 无投影对照
+python -m scripts.study --cfg-file cfg_probe2.json           # ALS 随机初始化 / rank40 探查
+python -m scripts.study --cfg-file cfg_probe_als.json        # ALS α 网格探查（α=0.02/0.05/0.2）
+#    注：cfg_probe2.json 中另有 1 条 convex r=60 配置没有对应的结果文件（未运行/未留存），
+#    论文只引用有完整 JSON 记录的探查结果。
 
-# 4) 5 折交叉验证（可断点续跑）
-python -m scripts.study --cfg-file cfg_cv.json
-python -m scripts.study --cfg-file cfg_cv_scaledgd.json
+# 4) 5 折交叉验证（可断点续跑；已存在且含 test_rmse 的 JSON 会自动跳过）
+python -m scripts.study --cfg-file cfg_cv.json               # 凸方法 5 折 + ALS 5 折 + 凸 α=0.05 探查
+python -m scripts.study --cfg-file cfg_bias.json             # 偏置基线 5 折
+python -m scripts.study --cfg-file cfg_cv_scaledgd.json      # ScaledGD 5 折 + GD 消融
 
 # 4b) 条件数合成实验（约 3 s）
 python -m scripts.illcond
@@ -87,7 +97,8 @@ xelatex main.tex; xelatex main.tex
    Gram 矩阵，再分块批量求解 $r\times r$ 方程组，避免逐用户 Python 循环。
 4. **均值分离**：三种方法都建模 $A\approx\mu+L$，避免核范数被均值项主导
    （否则 $\lambda$ 的有效区间极窄，见报告第 2.3 节）。
-5. **ScaledGD**：按 Wang 等（IJOC 2025, DOI 10.1287/ijoc.2025.1169）中 GSGD 的
+5. **ScaledGD**：按 Wang 等（INFORMS Journal on Computing，2026 年在线发表，
+   DOI 10.1287/ijoc.2025.1169；arXiv:2502.08536）中 GSGD 的
    无图特例实现谱初始化 + 预条件梯度下降；用"观测位残差 CSR 原位替换 data"把每步代价
    压到 $O(|\Omega|r+(m+n)r^2)$；同一类以 `precond=False` 提供 GD 消融，
    并针对真实数据度数重尾做初值缩放 $c=\sqrt p$、岭正则与缩放投影（报告第 5 节）。
@@ -99,7 +110,7 @@ xelatex main.tex; xelatex main.tex
 | 偏置基线 $\mu+b_u+b_i$ | 0.8573 | 0.8577 | 0.8575 | 0.8574 | 0.8581 | **0.8576** ± 0.0003 | 0.4 min |
 | 凸：核范数 Soft-Impute（$\alpha=0.1$, $r_{\max}=80$） | 0.8219 | 0.8224 | 0.8223 | 0.8219 | 0.8231 | **0.8223** ± 0.0005 | 8.5 min |
 | 非凸：ALS（$r=20$, $\alpha=0.1$） | 0.7914 | 0.7918 | 0.7918 | 0.7915 | 0.7922 | **0.7917** ± 0.0003 | 1.9 min |
-| 非凸：ScaledGD（$r=20$, $\eta=0.008$, 100 次迭代） | 0.7955 | 0.7961 | 0.7958 | 0.7958 | 0.7966 | **0.7959** ± 0.0004 | 7.4 min |
+| 非凸：ScaledGD（$r=20$, $\eta=0.008$, 100 次迭代） | 0.7955 | 0.7961 | 0.7958 | 0.7958 | 0.7966 | **0.7959** ± 0.0004 | 11.9 min |
 
 另外两组对照（`results/tables/tab_ablation.tex`、`tab_illcond.tex`）：
 第 1 折同初始化同正则下，100 次迭代后 ScaledGD 测试 RMSE 0.7955、GD 0.7973，
@@ -115,9 +126,15 @@ $10^{-3}$ 相对误差只需 34/33/34/36 次迭代，GD 在 $\kappa\ge5$ 时 120
 1. 凸方法的解秩在第 25 次迭代时仍触及上限 $r_{\max}=80$（目标函数仍在下降），
    因此 0.8223 是"给定算力预算下"的截断凸解，不是 (P$_2$) 的渐近最优值。
 2. 全部计算在 CPU + NumPy 上完成（单机 24 GB），未使用 GPU 或分布式实现。
-3. 5 折按评分随机划分，测试条目与训练条目共享用户/电影，属暖启动（warm-start）评测。
-4. ScaledGD 的收敛定理（Tong 等 2021；Wang 等 2025）假设均匀 Bernoulli 观测与
+3. **选择偏差**：各方法超参数只在第 1 折上选定，第 1 折随后又参与了 5 折评估，
+   因此 5 折均值对入选配置带有轻微的选择偏差；未参与选参的第 2--5 折均值与 5 折均值
+   相差均在 0.0002 以内（见报告第 6 节及 `macros.tex` 中的 `\Clean*` 宏）。
+4. 5 折按评分随机划分，测试条目与训练条目共享用户/电影，属暖启动（warm-start）评测。
+5. ScaledGD 的收敛定理（Tong 等 2021；Wang 等 2026）假设均匀 Bernoulli 观测与
    $\mu$-非相干真值，MovieLens 度数重尾不满足该假设，故真实数据上的初值缩放、
    岭正则、缩放投影属工程适配；条件数无关收敛性只在 `illcond.py` 的合成设定下被直接检验。
-5. 原有实验与新增实验的 Python/NumPy 版本不同（见"环境"），
+6. 原有实验与新增实验的 Python/NumPy 版本不同（见"环境"），
    折划分、均值分离、截断规则与评估代码则完全一致。
+7. ScaledGD/GD 的 18 条记录曾因迭代记账错位（训练 RMSE 记录的是更新前状态）
+   被归档到 `results/archive_pre_fix/` 并用修复后的代码全部重跑；测试 RMSE 等精度指标
+   与归档值一致（差异 < 1e-9），详见 `AUDIT_REPORT.md`。

@@ -14,7 +14,8 @@
 \label{eq:rank-min}
 \end{equation}
 或在有噪声时写成带惩罚的版本。然而 \eqref{eq:rank-min} 是 NP 难的
-（低秩逼近的 NP 困难性见~\cite{gillis2011}），且秩函数非凸、不连续，直接优化不可行。
+（带缺失数据的低秩逼近是 NP 难的：即使秩为 1，Gillis 与 Glineur~\cite{gillis2011} 也证明了难以在任意给定精度内近似求解），
+且秩函数非凸、不连续，直接优化不可行。
 两条主流路线由此产生：
 \begin{enumerate}
   \item \textbf{凸松弛}：用核范数 $\nuc{X}=\sum_i\sigma_i(X)$ 代替秩，
@@ -33,7 +34,7 @@
   \item 实现凸的核范数正则化矩阵填充：Soft-Impute 近端梯度~\cite{mazumder2010}，
         并加入 FISTA 加速与自适应重启~\cite{beck2009,odonoghue2015}。
   \item 实现非凸的双线性分解 + 交替最小二乘（ALS）~\cite{jain2013}，采用谱初始化，
-        并做随机初始化对照以检验无伪局部极小现象~\cite{ge2016,ge2017}。
+        并做随机初始化对照以考察 ALS 对初始化的敏感性~\cite{ge2016,ge2017}。
   \item 根据教师建议补充\textbf{预条件梯度下降（ScaledGD）}：以
         Wang 等~\cite{wang2025} 的图正则化 GSGD 在无图侧信息时的退化形式为出发点，
         实现谱初始化 + 缩放梯度更新，并做 GD 消融与条件数合成实验~\cite{tong2021}；
@@ -50,9 +51,10 @@
   \item 凸方法在本规模下的瓶颈不是优化算法而是\textbf{正则尺度的病态性}：
         原始评分的核范数被均值项主导（约 $2\times10^{5}$），必须先把均值分离出来（$A\approx\mu+L$），
         否则 $\lambda$ 的可用区间极窄且收敛极慢。
-  \item 非凸方法对初始化不敏感：随机初始化与谱初始化收敛到几乎相同的测试 RMSE，
-        与"矩阵填充无伪局部极小"的理论结论一致~\cite{ge2016,ge2017}。
-  \item 预条件化确实消除了条件数的影响：合成数据上 $\kappa$ 从 1 增到 \KappaMax{}，
+  \item 非凸 ALS 对初始化较不敏感：第 1 折上随机初始化与谱初始化的最终测试 RMSE 只差 $0.0017$，
+        与"矩阵填充无伪局部极小"的理论预期一致~\cite{ge2016,ge2017}；但这是单次运行的经验观察，
+        不能视为对理论定理的证明。
+  \item 预条件化在满足定理假设的合成设定下去掉了收敛对条件数的依赖：$\kappa$ 从 1 增到 \KappaMax{}，
         ScaledGD 达到 $10^{-3}$ 相对误差所需迭代数几乎不变（约 \ItersScaledKmax{} 次），
         GD 在同样预算下误差升至 \ErrGDKmax{}；在真实数据上，ScaledGD 的
         5 折平均测试 RMSE 为 \TestRMSEScaled{}。
