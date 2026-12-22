@@ -4,7 +4,10 @@
 2) 算子化 Soft-Impute 与稠密"截断 Soft-Impute"（相同秩上限 c）的目标函数/测试误差对比；
 3) ALS 闭式解与逐行最小二乘一致；
 4) 观测位置取值函数正确；
-5) ScaledGD 单步与稠密显式梯度对照、可逆变换下的协变性、GD 消融单步。
+5) ScaledGD 单步与稠密显式梯度对照、可逆变换下的协变性、GD 消融单步；
+6) ScaledGD/GD 的迭代记录与参数状态对齐：目标函数、训练 RMSE 与独立计算一致，
+   停机判据与记录的目标值序列一致，最终预测与日志末行处于同一参数状态，
+   初始模型训练 RMSE 可由初值因子复算。
 """
 from __future__ import annotations
 
@@ -135,6 +138,73 @@ def main():
     rel_gd = np.linalg.norm(gd.W.astype(np.float64) @ gd.H.astype(np.float64).T
                             - W1g @ H1g.T) / np.linalg.norm(W1g @ H1g.T)
     print(f"    GD 消融单步 vs 稠密显式梯度: 相对差 {rel_gd:.2e}")
+
+    # 6) 记账对齐性：history 的 obj/train_rmse 与 test_rmse 必须对应同一（更新后）参数状态
+    print("\n[6] ScaledGD/GD 迭代记录、停机判据与最终预测的一致性")
+    rank6, lam6 = 4, 1.5
+    ones4 = np.ones(rank6, np.float32)
+    ok = True
+
+    def check_final(model, tag):
+        nonlocal ok
+        pred_obs = obs_values(model.W, ones4, model.H, rows, cols)
+        tr_ind = rmse(pred_obs, A.data)
+        d = (pred_obs - A.data).astype(np.float64)
+        obj_ind = (0.5 / p_obs * float(np.sum(d ** 2))
+                   + 0.5 * model.lam * (float((model.W.astype(np.float64) ** 2).sum())
+                                        + float((model.H.astype(np.float64) ** 2).sum())))
+        rec = model.history[-1]
+        d_tr = abs(rec["train_rmse"] - tr_ind)
+        d_obj = abs(rec["obj"] - obj_ind) / abs(obj_ind)
+        # 末次记录的 test_rmse 与用最终 (W,H) 重新预测的测试 RMSE 一致
+        tp = model.predict(tr, tc)
+        d_te = abs(rec["test_rmse"] - rmse(tp, tv))
+        # predict(clip=False) 与 obs_values 独立计算逐位一致
+        d_pr = float(np.max(np.abs(model.predict(rows[:2000], cols[:2000], clip=False)
+                                   - obs_values(model.W, ones4, model.H,
+                                                rows[:2000], cols[:2000]))))
+        print(f"    [{tag}] 末次 train_rmse 记录/独立复算 = {rec['train_rmse']:.6f}/{tr_ind:.6f} "
+              f"(差 {d_tr:.1e}); obj 相对差 {d_obj:.1e}; "
+              f"test_rmse 记录/复算差 {d_te:.1e}; predict(clip=False) 与 obs_values 差 {d_pr:.1e}")
+        ok = ok and d_tr < 1e-6 and d_obj < 1e-10 and d_te < 1e-9 and d_pr == 0.0
+
+    # 6a) 固定迭代预算（含预条件 + 缩放投影）：初值 RMSE 与末次记录
+    sg6 = ScaledGD(rank=rank6, eta=0.2, lam=lam6, max_iter=6, tol=0.0,
+                   init_scale=0.066, proj_radius=1.05, test=test).fit(A)
+    W0, H0 = sg6._init_factors(A, p_obs)
+    Sh0 = sg6._sqrtm_psd(H0.T @ H0)
+    Sw0 = sg6._sqrtm_psd(W0.T @ W0)
+    B0 = 1.05 * max(np.sqrt(m) * np.linalg.norm(W0 @ Sh0, axis=1).max(),
+                    np.sqrt(n) * np.linalg.norm(H0 @ Sw0, axis=1).max())
+    W0, H0 = sg6._project(W0, H0, B0)
+    init_ind = rmse(obs_values(W0, ones4, H0, rows, cols), A.data)
+    d_init = abs(sg6.init_train_rmse - init_ind)
+    print(f"    [6a] init_train_rmse 记录/初值因子复算 = {sg6.init_train_rmse:.6f}/{init_ind:.6f} "
+          f"(差 {d_init:.1e}); history 长度 {len(sg6.history)}")
+    ok = ok and d_init < 1e-6 and len(sg6.history) == 6
+    check_final(sg6, "6a precond+proj")
+
+    # 6b) 松阈值触发提前停机：n_iter 应等于记录的目标值序列首次满足判据的迭代号
+    tol6, T6 = 0.01, 80
+    sg6b = ScaledGD(rank=rank6, eta=0.2, lam=lam6, max_iter=T6, tol=tol6,
+                    init_scale=0.066, test=test).fit(A)
+    objs = [h["obj"] for h in sg6b.history]
+    first = next((t for t in range(2, len(objs) + 1)
+                  if abs(objs[t - 2] - objs[t - 1]) <= tol6 * abs(objs[t - 2])), None)
+    print(f"    [6b] tol={tol6}: n_iter={sg6b.n_iter} (max_iter={T6}), "
+          f"记录目标值序列首次满足判据的迭代号={first}")
+    ok = ok and sg6b.n_iter < T6 and sg6b.n_iter == first and len(objs) == sg6b.n_iter
+    check_final(sg6b, "6b early-stop")
+
+    # 6c) GD 消融（无预条件，步长按 σ̂1 归一化）的同一组对齐性检查
+    gd6 = ScaledGD(rank=rank6, eta=0.3, lam=lam6, max_iter=5, tol=0.0,
+                   init_scale=0.066, proj_radius=1.05, precond=False,
+                   test=test).fit(A)
+    check_final(gd6, "6c GD")
+
+    print(f"    => 对齐性校验: {'全部通过' if ok else '存在不一致'}")
+    if not ok:
+        raise AssertionError("ScaledGD 记账对齐性校验未通过")
 
 
 if __name__ == "__main__":

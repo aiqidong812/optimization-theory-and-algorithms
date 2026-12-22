@@ -7,5 +7,7 @@
  {"method": "als", "fold": 2, "rank": 20, "alpha": 0.1, "max_sweeps": 20},
  {"method": "als", "fold": 3, "rank": 20, "alpha": 0.1, "max_sweeps": 20},
  {"method": "als", "fold": 4, "rank": 20, "alpha": 0.1, "max_sweeps": 20},
- {"method": "convex", "fold": 0, "alpha": 0.05, "rank": 80, "max_iter": 12}
+ {"method": "convex", "fold": 0, "alpha": 0.05, "rank": 80, "max_iter": 12},
+ {"method": "convex", "fold": 0, "alpha": 0.1, "rank": 80, "max_iter": 25},
+ {"method": "als", "fold": 0, "rank": 20, "alpha": 0.1, "max_sweeps": 20}
 ]

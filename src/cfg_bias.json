@@ -1,0 +1,7 @@
+[
+ {"method": "bias", "fold": 0},
+ {"method": "bias", "fold": 1},
+ {"method": "bias", "fold": 2},
+ {"method": "bias", "fold": 3},
+ {"method": "bias", "fold": 4}
+]

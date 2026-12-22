@@ -335,9 +335,14 @@ class ScaledGD:
         # GD 的步长按 σ̂₁ 归一化，使 η 与 ScaledGD 的 η 在同一量纲上
         step = self.eta if self.precond else self.eta / self.s1_hat
 
+        ones = np.ones(r, self.dtype)
+        # 初始模型（更新前）的训练 RMSE 单独记录；history 中只记录更新后的参数状态
+        pred = obs_values(W, ones, H, rows, cols)
+        self.init_train_rmse = float(rmse(pred, A.data))
+
         hist, t0, prev = [], time.time(), np.inf
         for it in range(1, self.max_iter + 1):
-            pred = obs_values(W, np.ones(r, self.dtype), H, rows, cols)
+            # 1) 在当前（第 t 次更新前）参数处求残差与梯度
             resid = (pred - A.data).astype(self.dtype)
             S.data[:] = resid
             GW = np.asarray(S @ H, dtype=np.float64) / p
@@ -352,12 +357,17 @@ class ScaledGD:
                 dH = np.linalg.solve(GWtW + eps * np.eye(r), GH.T).T
             else:
                 dW, dH = GW, GH
+            # 2) 更新并（可选）缩放投影
             W = (W.astype(np.float64) - step * dW).astype(self.dtype)
             H = (H.astype(np.float64) - step * dH).astype(self.dtype)
             if B is not None:
                 W, H = self._project(W, H, B)
 
-            obj = 0.5 / p * float(np.sum(resid.astype(np.float64) ** 2)) \
+            # 3) 目标值、训练 RMSE、相对误差、测试 RMSE 与停机判据全部对应更新后的
+            #    (W, H)，与最终预测（self.W, self.H）处于同一参数状态
+            pred = obs_values(W, ones, H, rows, cols)
+            diff = (pred - A.data).astype(np.float64)
+            obj = 0.5 / p * float(np.sum(diff ** 2)) \
                 + 0.5 * self.lam * (float((W.astype(np.float64) ** 2).sum())
                                     + float((H.astype(np.float64) ** 2).sum()))
             rec = {"iter": it, "obj": obj,

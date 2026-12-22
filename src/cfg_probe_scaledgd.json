@@ -1,0 +1,112 @@
+[
+  {
+    "method": "gd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.3,
+    "lam": 3000.0,
+    "init_scale": 0.066,
+    "max_iter": 60
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.1,
+    "init_scale": 1.0,
+    "proj_radius": 1.02,
+    "max_iter": 12
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.3,
+    "init_scale": 1.0,
+    "proj_radius": 1.02,
+    "max_iter": 12
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.001,
+    "lam": 0.0,
+    "init_scale": 0.066,
+    "max_iter": 30
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.003,
+    "lam": 0.0,
+    "init_scale": 0.066,
+    "max_iter": 30
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.005,
+    "lam": 0.0,
+    "init_scale": 0.066,
+    "max_iter": 60
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.003,
+    "lam": 10000.0,
+    "init_scale": 0.066,
+    "max_iter": 30
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.001,
+    "lam": 3000.0,
+    "init_scale": 0.066,
+    "proj_radius": 1.05,
+    "max_iter": 30
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.003,
+    "lam": 3000.0,
+    "init_scale": 0.066,
+    "max_iter": 30
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.003,
+    "lam": 3000.0,
+    "init_scale": 0.066,
+    "proj_radius": 1.05,
+    "max_iter": 30
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.005,
+    "lam": 3000.0,
+    "init_scale": 0.066,
+    "max_iter": 60
+  },
+  {
+    "method": "scaledgd",
+    "fold": 0,
+    "rank": 20,
+    "eta": 0.008,
+    "lam": 3000.0,
+    "init_scale": 0.066,
+    "max_iter": 60
+  }
+]

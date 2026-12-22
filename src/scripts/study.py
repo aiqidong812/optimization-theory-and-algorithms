@@ -125,7 +125,8 @@ def run_one(cfg: dict) -> dict:
                          test=test_fit, clip=clip, verbose=True)
         model.fit(A_fit)
         extra = {"n_iter": int(model.n_iter), "p": model.p,
-                 "s1_hat": model.s1_hat}
+                 "s1_hat": model.s1_hat,
+                 "init_train_rmse": float(model.init_train_rmse)}
     elif method == "bias":
         model = BiasBaseline(test=test)
         model.fit(A)

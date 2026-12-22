@@ -71,19 +71,21 @@ def tab_main(runs, out):
             continue
         _, v, mean, std = item
         rm = [d["test_rmse"] for d in v]
+        unm = float(np.mean([d["test_rmse_unclipped"] for d in v]))
         tm = np.mean([d["time_s"] for d in v]) / 60
         rows.append(" & ".join([name, hp] + [fmt(x) for x in rm] +
-                               [f"{fmt(mean)} $\\pm$ {fmt(std)}", f"{tm:.1f}"]))
+                               [f"{fmt(mean)} $\\pm$ {fmt(std)}", fmt(unm), f"{tm:.1f}"]))
     body = "\\\\\n".join(r.rstrip("\\") for r in rows)
     out.write_text(rf"""\begin{{table}}[htbp]
 \centering
-\caption{{5 折交叉验证 RMSE（预测截断到 $[0.5,5]$；时间为单折训练时间）}}
+\caption{{5 折交叉验证 RMSE（预测截断到 $[0.5,5]$；"不截断"列为不截断预测的 5 折均值；
+时间为单折平均训练时间。第 1 折参与选参，第 2--5 折未参与选参）}}
 \label{{tab:cv}}
 \footnotesize
-\setlength{{\tabcolsep}}{{3.5pt}}
-\begin{{tabular}}{{llccccccc}}
+\setlength{{\tabcolsep}}{{3pt}}
+\begin{{tabular}}{{llcccccccc}}
 \toprule
-方法 & 超参数 & 折1 & 折2 & 折3 & 折4 & 折5 & 均值$\pm$标准差 & 时间 (min) \\
+方法 & 超参数 & 折1 & 折2 & 折3 & 折4 & 折5 & 均值$\pm$标准差 & 不截断 & 时间 (min) \\
 \midrule
 {body}\\
 \bottomrule
@@ -111,7 +113,7 @@ def tab_scaledgd_grid(runs, out):
     out.write_text(rf"""\begin{{table}}[htbp]
 \centering
 \caption{{ScaledGD 在第 1 折上的超参数探查（$r=20$，谱初始化；$c$ 为初值缩放因子，
-$B$ 为缩放投影半径因子）。最后两行是未按真实数据度数分布修正的理论尺度 $c=1$。}}
+$B$ 为缩放投影半径因子，\texttt{{--}} 表示未加缩放投影）。最后两行是未按真实数据度数分布修正的理论尺度 $c=1$。}}
 \label{{tab:sgdgrid}}
 \footnotesize
 \setlength{{\tabcolsep}}{{3.2pt}}
@@ -148,7 +150,7 @@ def tab_ablation(runs, out):
     out.write_text(rf"""\begin{{table}}[htbp]
 \centering
 \caption{{预条件化消融（第 1 折，$r=20$，$\lambda=3000$，同一谱初始化与同一投影半径）。
-GD 步长按 $\hat\sigma_1$ 归一化，$\eta_{{\rm GD}}=0.3$ 为其稳定上限附近。}}
+GD 步长按 $\hat\sigma_1$ 归一化（$\hat\sigma_1=\sigma_1(p^{{-1}}\Pom(A))$），取 $\eta_{{\rm GD}}=0.3$。}}
 \label{{tab:ablation}}
 \small
 \begin{{tabular}}{{lccccccc}}
@@ -179,7 +181,7 @@ def tab_illcond(out):
 \centering
 \caption{{合成数据上条件数 $\kappa$ 对收敛的影响
 （$n={d['n']}$，$r={d['r']}$，$p={d['p']:g}$，$\eta={d['eta']:g}$，无噪声，
-最多 {d['T']} 次迭代）。"迭代"为相对重构误差首次低于 {d['target']:g} 的次数。}}
+$\lambda=0$，无缩放投影，{d['T']} 次迭代全部跑满、不提前停机）。"迭代"为相对重构误差首次低于 {d['target']:g} 的次数。}}
 \label{{tab:illcond}}
 \small
 \begin{{tabular}}{{ccccc}}
@@ -238,7 +240,7 @@ def tab_init(runs, out):
         return
     out.write_text(rf"""\begin{{table}}[htbp]
 \centering
-\caption{{初始化方式对 ALS 的影响（第 1 折，$r=20$，$\alpha=0.05$）}}
+\caption{{初始化方式对 ALS 的影响（第 1 折，$r=20$，$\alpha=0.05$；每种初始化各为单次运行）}}
 \label{{tab:init}}
 \small
 \begin{{tabular}}{{lcccc}}
@@ -289,6 +291,12 @@ def macros(runs, bias, conv, als, scaled=None):
         lines.append(rf"\newcommand{{\ItersScaledKmax}}{{{by[(max(d['kappas']),'scaledgd')]['iters_to_target']}}}")
         lines.append(rf"\newcommand{{\ErrGDKmax}}{{{by[(max(d['kappas']),'gd')]['final_rel_err']:.2e}}}")
         lines.append(rf"\newcommand{{\ItersGDKone}}{{{by[(1,'gd')]['iters_to_target']}}}")
+    # 不参与选参的第 2--5 折（fold != 0）均值，作为选择偏差的对照
+    for name, item in [("CleanBias", bias), ("CleanConv", conv),
+                       ("CleanAls", als), ("CleanScaled", scaled)]:
+        if item:
+            cm = np.mean([d["test_rmse"] for d in item[1] if d["fold"] != 0])
+            lines.append(rf"\newcommand{{\{name}}}{{{fmt(cm)}}}")
     lines.append(rf"\newcommand{{\NAllRatings}}{{{20000263:,}}}".replace(",", "{,}"))
     (TEX / "macros.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))

@@ -57,9 +57,10 @@ def save(fig, name):
 def fig_convergence():
     conv = [d for d in load("convex_f0*") if d.get("max_iter")]
     conv.sort(key=lambda d: -len(d["history"]))
+    # 选定配置（与 5 折交叉验证一致：r=20, alpha=0.1, 谱初始化）
     als = [d for d in load("als_f0*") if d.get("rank") == 20 and
            d.get("init", "spectral") == "spectral" and
-           abs(d.get("alpha", 0) - 0.05) < 1e-9]
+           abs(d.get("alpha", 0) - 0.1) < 1e-9]
     if not conv:
         print("skip convergence: no convex runs")
         return
