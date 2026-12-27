@@ -10,7 +10,7 @@ $\kappa$ 线性变慢~\cite{tong2021}。Tong、Ma 与 Chi~\cite{tong2021}提出�
 用随迭代自适应变化的 $r\times r$ 矩阵作预条件器，保持 GD 的低单步代价，
 同时把收敛率中与 $\kappa$ 的依赖去掉。
 
-教师建议参考的 Wang 等~\cite{wang2025} 研究的是\emph{带图侧信息}的矩阵填充，
+Wang 等~\cite{wang2025} 研究了\emph{带图侧信息}的矩阵填充，
 提出图正则化的 GSGD（Graph-regularized Scaled Gradient Descent）。
 其更新式 (8) 为
 \begin{equation}
@@ -27,9 +27,8 @@ $L_W=I_m$、$L_H=I_n$）时，\eqref{eq:gsgd} 退化为 ScaledGD 的更新式 (3
 并且其样本复杂度也退化为 ScaledGD 的样本复杂度；论文的实验部分正是把
 ScaledGD 列为"无图对照基线"（与 GD、RGD、GRALS 等并列）。
 
-本作业的数据集只包含评分矩阵，不含用户/物品相似图，题目要求也未涉及侧信息，
-因此这里实现并评测的是这一\emph{无图特例} ScaledGD，而不擅自引入图信息改题；
-\cite{wang2025} 用作算法框架、理论结论与对照实验设计的一手依据，
+MovieLens 20M 只包含评分矩阵，不含用户/物品相似图，因此本文实现并评测的是这一\emph{无图特例}
+ScaledGD；\cite{wang2025} 提供算法框架与理论依据，
 ScaledGD 的原始收敛定理则引自~\cite{tong2021}。
 
 \subsection{模型与更新规则}
@@ -42,7 +41,7 @@ ScaledGD 的原始收敛定理则引自~\cite{tong2021}。
 \tag{P$_4$}
 \end{equation}
 $1/p$ 是 Bernoulli 采样模型下使 $\E[p^{-1}\Pom(X)]=X$ 的无偏缩放~\cite{tong2021}；
-$\lambda\ge0$ 是工程上抑制过拟合的岭项，$\lambda=0$ 时即为论文中的标准模型。
+$\lambda\ge0$ 是抑制过拟合的岭项，$\lambda=0$ 时即为文献中的标准模型。
 记观测位残差稀疏矩阵 $S_t=\Pom(W_tH_t^\top-A)$，则
 \[
 \nabla_W\mathcal L=p^{-1}S_tH_t+\lambda W_t,\qquad
@@ -60,7 +59,7 @@ H_{t+1}&=H_t-\eta\,\nabla_H\mathcal L\,(W_t^\top W_t)^{-1}.
 此时步长取 $\eta/\hat\sigma_1$，其中 $\hat\sigma_1=\sigma_1(p^{-1}\Pom(A))$ 为缩放观测矩阵的谱范数，
 使两种方法的 $\eta$ 处于可比量纲（实现见 \texttt{mc/models.py} 的 \texttt{ScaledGD}，\texttt{precond=False}）。
 
-\paragraph{为什么预条件化有效。}
+\paragraph{预条件化的机理。}
 \eqref{eq:scaledgd} 对因子分解的非唯一性是\emph{协变}的：
 把 $(W_t,H_t)$ 换成 $(W_tQ,H_tQ^{-\top})$（$Q$ 为任意 $r\times r$ 可逆矩阵）时，
 $W_tH_t^\top$ 不变，且 $\nabla_W\mathcal L\mapsto\nabla_W\mathcal L\,Q^{-\top}$、
@@ -118,20 +117,20 @@ $p\gtrsim C(\mu\kappa^2\vee\log(n_1\vee n_2))\,\mu r^2\kappa^2/(n_1\wedge n_2)$�
 \cite{wang2025} 在带图信息的情形下把这一结论推广为 GSGD 的线性收敛
 （Theorem 3.5、Remark 3.6）：图质量足够好时样本复杂度可低于 ScaledGD；
 无图时恰退回上述 ScaledGD 的复杂度。这些定理依赖均匀采样与非相干假设，
-MovieLens 的度数分布是重尾的，因此定理只能作为\emph{定性}
-（收敛速率对 $\kappa$ 不敏感）的依据，不能直接套用到真实数据的数值结论上；
-第~\ref{sec:setup}~节的合成实验专门用于在该假设成立的设定下检验这一性质。
+而 MovieLens 的度数分布重尾（第~\ref{sec:adapt}~节），
+因此它们只作为\emph{定性}（收敛速率对 $\kappa$ 不敏感）的依据；
+该性质在假设成立的合成实验中直接检验（第~\ref{sec:illcond}~节）。
 
 \subsection{真实数据上的适配与单步代价}
 \label{sec:adapt}
-直接把理论尺度 $c=1$ 用到 MovieLens 会失败。实测 $\Pom(A)$ 的前 20 个奇异值
+直接把理论尺度 $c=1$ 用于 MovieLens 并不适用。实测 $\Pom(A)$ 的前 20 个奇异值
 在除以 $p=0.00432$ 后为 $\hat\sigma_1\approx1.9\times10^5$，且前几个奇异向量
 集中在高评分数的用户/电影上（$\max_j\|H_{j,:}\|\approx195$），
 初始训练 RMSE 达 $64.1$；即使加上缩放投影，$\eta=0.1$ 跑 12 次迭代后测试 RMSE 仍为 $2.18$
 （表~\ref{tab:sgdgrid} 最后两行）。一个可能的原因是理论假设均匀 Bernoulli 采样与
 $\mu$-非相干，而 MovieLens 的用户度数中位数仅 $54$、最大 $7432$，电影度数最大 $53840$。
 
-为此做两项不改变算法结构的工程适配，并在第 1 折上公开调参过程：
+为此引入两项不改变算法结构的工程适配（第 1 折上的调参过程见表~\ref{tab:sgdgrid}）：
 \begin{itemize}
   \item \textbf{初值缩放} $c=\sqrt p\approx0.0657$（实现取 $c=0.066$）：因
         $W_0H_0^\top=(c^2/p)\,\hat U\hat\Sigma\hat V^\top$，取 $c=\sqrt p$ 时 $c^2/p=1$，

@@ -26,8 +26,8 @@
         （随机初始化、rank40 各 1 条；$\alpha$ 网格 3 条）。
   \item \texttt{cfg\_cv\_scaledgd.json}：ScaledGD 的 5 折最终配置与 GD（含投影）消融配置。
   \item \texttt{cfg\_probe\_scaledgd.json}：ScaledGD 第 1 折探查的 11 个配置，加 GD 无投影对照 1 个配置。
-  \item \texttt{results/archive\_pre\_fix/runs/}：修订前 ScaledGD/GD 的 18 个运行记录，
-        只作溯源与前后对照，不参与汇总脚本。
+  \item \texttt{results/archive\_pre\_fix/runs/}：早期版本实现产生的 18 个 ScaledGD/GD 运行记录，
+        仅供溯源对照，不参与汇总。
   \item \texttt{scripts/make\_tables.py}、\texttt{scripts/make\_figures.py}：
         从 JSON 直接生成正文表格、正文宏（\texttt{macros.tex}）与图，
         避免手工抄写数字造成的不一致。
@@ -47,7 +47,7 @@ python -m scripts.illcond                       # 条件数合成实验
 python -m scripts.study --cfg-file cfg_probe_scaledgd.json  # 第1折探查
 python -m scripts.study --cfg-file cfg_probe2.json  # ALS 探查
 python -m scripts.study --cfg-file cfg_probe_als.json  # ALS alpha 网格
-python -m scripts.study --cfg-file cfg_cv.json   # 原有凸/ALS 5 折（可续跑）
+python -m scripts.study --cfg-file cfg_cv.json   # 凸/ALS 5 折（可续跑）
 python -m scripts.study --cfg-file cfg_bias.json  # 偏置基线 5 折
 python -m scripts.study --cfg-file cfg_cv_scaledgd.json  # ScaledGD 5 折+GD 消融
 python -m scripts.summarize

@@ -88,9 +88,8 @@ Mazumder 等~\cite{mazumder2010}针对 Soft-Impute 证明了目标函数每步�
 且由引理 5，其任一极限点都满足平稳条件（不动点方程 (16)），因而是 (P$_2$) 的最优解。
 FISTA 的外推把 $O(1/t)$ 加速到 $O(1/t^2)$~\cite{beck2009}；
 O'Donoghue 与 Cand\`es~\cite{odonoghue2015} 的自适应重启是一种启发式技巧，
-在不知道目标函数参数的情况下恢复最优收敛率，它并不保证单调性
-（本文实验中 25 次迭代的目标值逐次下降，这是观测事实而非定理结论）。
-注意：算法中的秩上限 $r_{\max}$ 只是计算截断。当收敛解的秩小于 $r_{\max}$ 时，所得即为 (P$_2$) 的精确解；
+在不知道目标函数参数的情况下恢复最优收敛率，它并不保证单调性；本文实验中 25 次迭代的目标值逐次下降。
+算法中的秩上限 $r_{\max}$ 只起计算截断作用：当收敛解的秩小于 $r_{\max}$ 时，所得即为 (P$_2$) 的精确解；
 若解的有效秩达到 $r_{\max}$（本文实验即如此），得到的只是 (P$_2$) 的秩 $r_{\max}$ 截断近似。
 
 \subsection{大规模实现：低秩 + 稀疏残差算子}
@@ -104,15 +103,15 @@ Z_t^\top u=V\bigl(d\odot(U^\top u)\bigr)+R_t^\top u,
 \end{equation}
 单次矩阵--向量乘代价为 $O(\mathrm{nnz}+(m+n)r)$，内存为 $O(\mathrm{nnz}+(m+n)r)$。
 在此基础上用随机化范围查找~\cite{halko2011}求前 $r_{\max}$ 个奇异三元组：
-取随机块 $\Omega_s\in\R^{n\times(r_{\max}+p)}$，做 $q$ 次幂迭代增强信号，QR 正交化得 $Q$，
+取高斯随机块 $G\in\R^{n\times(r_{\max}+p_{\rm ov})}$（$p_{\rm ov}$ 为过采样参数），
+做 $q$ 次幂迭代增强信号，QR 正交化得 $Q$，
 再对 $Q^\top Z_t$（通过 $Z_t^\top Q$ 转置得到）做小规模 SVD。
 由于相邻迭代的 $Z_t$ 高度相关，用上一步的 $V$ 作为初始子空间（热启动）可显著降低所需幂迭代次数。
 总代价：每次迭代
 \begin{equation}
-O\bigl(\mathrm{nnz}\cdot(r_{\max}+p)\cdot q+(m+n)(r_{\max}+p)^2\bigr),
+O\bigl(\mathrm{nnz}\cdot(r_{\max}+p_{\rm ov})\cdot q+(m+n)(r_{\max}+p_{\rm ov})^2\bigr),
 \end{equation}
-实测 $r_{\max}=80$ 时单次迭代耗时在 $13.4$--$68.9$\,s 之间波动（后期稳定在约 $19$\,s，
-含测试评估；单机、NumPy/SciPy，见第~\ref{sec:results}~节）。
+在本文实现中，$r_{\max}=80$ 时单次迭代耗时约 $13$--$69$\,s（含测试评估），详见第~\ref{sec:results}~节。
 
 \subsection{正则参数的选择}
 当 $\lambda\ge\lambda_{\max}:=\norm{\Pom(A-\mu\mathbf{1}\mathbf{1}^\top)}_2$ 时，

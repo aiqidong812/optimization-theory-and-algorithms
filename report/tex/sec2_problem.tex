@@ -25,8 +25,7 @@ $\Frob{X}$、$\norm{X}_2$ 分别为 Frobenius 范数与谱范数。
 \min_{X\in\R^{m\times n}}\ F(X):=\tfrac12\Frob{\Pom(A-X)}^2+\lambda\operatorname{rank}(X),
 \tag{P$_1$}
 \end{equation}
-其中 $\lambda>0$ 平衡拟合与低秩程度。除（P$_0$）之外，本文还使用了
-其凸松弛
+其中 $\lambda>0$ 平衡拟合与低秩程度。本文还用到（P$_0$）的凸松弛
 \begin{equation}
 \min_{X\in\R^{m\times n}}\ F_{\lambda}(X):=\tfrac12\Frob{\Pom(A-X)}^2+\lambda\nuc{X},
 \tag{P$_2$}
@@ -69,8 +68,8 @@ A\approx \mu\mathbf{1}\mathbf{1}^\top + L,\qquad \mu=\frac{1}{|\Omega|}\sum_{(i,
 预测时再加回 $\mu$。这样 $\nuc{L}$ 的量级降为 $10^4$，$\lambda$ 有可解释的尺度，
 且三种方法处于同一模型类中，比较是公平的；预测值一律截断到 $[0.5,5]$。
 
-\subsection{评价标准：5 折交叉验证 RMSE}
-按作业要求，评价标准为 5 折交叉验证的均方根误差
+\subsection{评价指标：5 折交叉验证 RMSE}
+评价指标为 5 折交叉验证的均方根误差
 \begin{equation}
 \mathrm{RMSE}=\sqrt{\frac{1}{|\Omega_{\text{te}}|}\sum_{(i,j)\in\Omega_{\text{te}}}\bigl(\hat A_{ij}-A_{ij}\bigr)^2}.
 \end{equation}
@@ -79,11 +78,9 @@ A\approx \mu\mathbf{1}\mathbf{1}^\top + L,\qquad \mu=\frac{1}{|\Omega|}\sum_{(i,
   \item 以固定随机种子（2026）对 $20{,}000{,}263$ 条评分做随机排列，取模 $5$ 划分为 5 折，
         每折约 $4.0\times10^{6}$ 条，互不重叠；
   \item 第 $k$ 折作为测试集 $\Omega_{\text{te}}^{(k)}$，其余 4 折（$1.6\times10^{7}$ 条）作为训练集；
-  \item 在训练集上求解模型，在测试集上计算 RMSE；预测值截断到评分区间 $[0.5,5]$（截断前后差别在结果表中一并报告）；
-  \item 报告 5 折的均值与标准差。超参数只在第 1 折上选择，然后固定超参数跑完 5 折；
-        因此第 1 折既参与选参又参与评估，其入选配置的 5 折均值带有轻微的选择偏差。
-        本文保留原始 5 折结果、不重做嵌套交叉验证，而是在第~\ref{sec:results}~节同时给出
-        不参与选参的第 2--5 折均值作为对照。
+  \item 在训练集上求解模型，在测试集上计算 RMSE；预测值截断到评分区间 $[0.5,5]$（截断前后的差别在结果表中一并给出）；
+  \item 报告 5 折的均值与标准差。超参数在第 1 折上选定后固定，其余各折沿用同一配置；
+        因此第 1 折同时参与选参与评估，5 折均值带有轻微的选择偏差，
+        第~\ref{sec:results}~节同时给出未参与选参的第 2--5 折均值作为对照。
 \end{enumerate}
-5 折划分按\emph{评分}随机划分（而非按用户），这是矩阵填充文献的标准做法，
-也是作业要求的"5 倍交叉验证 RMSE"的直接实现。
+5 折按\emph{评分}随机划分（而非按用户），与矩阵填充文献的标准评测方式一致。

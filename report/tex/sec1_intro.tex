@@ -13,8 +13,7 @@
 \quad \text{s.t.}\quad \Pom(X)=\Pom(A),
 \label{eq:rank-min}
 \end{equation}
-或在有噪声时写成带惩罚的版本。然而 \eqref{eq:rank-min} 是 NP 难的
-（带缺失数据的低秩逼近是 NP 难的：即使秩为 1，Gillis 与 Glineur~\cite{gillis2011} 也证明了难以在任意给定精度内近似求解），
+或在有噪声时写成带惩罚的版本。然而 \eqref{eq:rank-min} 是 NP 难的~\cite{gillis2011}，
 且秩函数非凸、不连续，直接优化不可行。
 两条主流路线由此产生：
 \begin{enumerate}
@@ -24,38 +23,35 @@
         在因子空间上做交替最小二乘或梯度下降~\cite{jain2013,koren2009}。
 \end{enumerate}
 
-\subsection{作业要求与本文工作}
-课程作业要求：使用 MovieLens 20M（或 10M）数据集，用\textbf{凸方法}与\textbf{至少一种非凸低秩矩阵填充方法}
-完成计算，以\textbf{5 折交叉验证 RMSE} 为评价标准，并参考给定的五篇文献
-\cite{mazumder2010,ge2016,ge2017,jain2013,koren2009}。
-
-本文的工作如下。
+\subsection{本文工作}
+围绕上述两条路线，本文在 MovieLens 20M 上实现并比较了三种求解器，并针对大规模稀疏矩阵设计了统一的算子化实现。
 \begin{enumerate}
-  \item 实现凸的核范数正则化矩阵填充：Soft-Impute 近端梯度~\cite{mazumder2010}，
+  \item \textbf{凸方法}：实现核范数正则化的 Soft-Impute 近端梯度~\cite{mazumder2010}，
         并加入 FISTA 加速与自适应重启~\cite{beck2009,odonoghue2015}。
-  \item 实现非凸的双线性分解 + 交替最小二乘（ALS）~\cite{jain2013}，采用谱初始化，
-        并做随机初始化对照以考察 ALS 对初始化的敏感性~\cite{ge2016,ge2017}。
-  \item 根据教师建议补充\textbf{预条件梯度下降（ScaledGD）}：以
-        Wang 等~\cite{wang2025} 的图正则化 GSGD 在无图侧信息时的退化形式为出发点，
-        实现谱初始化 + 缩放梯度更新，并做 GD 消融与条件数合成实验~\cite{tong2021}；
-        该补充不改变作业指定的数据集与 5 折 RMSE 验收标准。
-  \item 针对 $138{,}493\times26{,}744$ 的评分矩阵设计\textbf{低秩 + 稀疏残差}的算子表示，
-        使三种方法都只需稀疏矩阵--向量乘法，单机可跑完整 5 折交叉验证。
-  \item 在同一协议下报告 RMSE、收敛曲线、超参数敏感性与计算时间，并分析凸/非凸的取舍。
+  \item \textbf{非凸方法}：实现双线性分解 + 交替最小二乘（ALS）~\cite{jain2013}，采用谱初始化，
+        并以随机初始化对照考察 ALS 对初始化的敏感性~\cite{ge2016,ge2017}。
+  \item \textbf{预条件梯度下降（ScaledGD）}：以 Wang 等~\cite{wang2025} 的图正则化 GSGD
+        在无图侧信息时的退化形式为出发点，实现谱初始化 + 缩放梯度更新，
+        并通过 GD 消融与条件数合成实验~\cite{tong2021} 考察预条件化的作用。
+  \item \textbf{算子化实现}：针对 $138{,}493\times26{,}744$ 的评分矩阵设计\textbf{低秩 + 稀疏残差}的算子表示，
+        使三种方法都只需稀疏矩阵--向量乘法，全部 5 折实验可在单机 24\,GB 内存内完成。
+  \item \textbf{统一评测}：在同一 5 折协议下报告 RMSE、收敛曲线、超参数敏感性与计算时间，
+        分析凸/非凸方法的取舍。
 \end{enumerate}
+全文其余部分安排如下：第 2 节给出问题形式化与评价协议；第 3--5 节分别讨论凸方法、交替最小二乘与 ScaledGD；
+第 6、7 节给出实验设置与结果分析；第 8 节总结全文。
 
 \subsection{主要结论}
 \begin{itemize}
   \item 非凸 ALS 在精度与速度上均优于凸核范数方法：测试 RMSE 分别为 \TestRMSEAls{} 与 \TestRMSEConv{}，
         单折训练时间分别为 \TimeAls{} 与 \TimeConv{}。
   \item 凸方法在本规模下的瓶颈不是优化算法而是\textbf{正则尺度的病态性}：
-        原始评分的核范数被均值项主导（约 $2\times10^{5}$），必须先把均值分离出来（$A\approx\mu+L$），
+        原始评分的核范数被均值项主导（约 $2\times10^{5}$），需要先分离均值（$A\approx\mu+L$），
         否则 $\lambda$ 的可用区间极窄且收敛极慢。
-  \item 非凸 ALS 对初始化较不敏感：第 1 折上随机初始化与谱初始化的最终测试 RMSE 只差 $0.0017$，
-        与"矩阵填充无伪局部极小"的理论预期一致~\cite{ge2016,ge2017}；但这是单次运行的经验观察，
-        不能视为对理论定理的证明。
-  \item 预条件化在满足定理假设的合成设定下去掉了收敛对条件数的依赖：$\kappa$ 从 1 增到 \KappaMax{}，
+  \item 非凸 ALS 对初始化较不敏感：第 1 折上随机初始化与谱初始化的最终测试 RMSE 只差 $0.0017$（单次运行），
+        与相关理论的预期方向一致~\cite{ge2016,ge2017}。
+  \item 预条件化在满足定理假设的合成设定下消除了收敛对条件数的依赖：$\kappa$ 从 1 增到 \KappaMax{}，
         ScaledGD 达到 $10^{-3}$ 相对误差所需迭代数几乎不变（约 \ItersScaledKmax{} 次），
         GD 在同样预算下误差升至 \ErrGDKmax{}；在真实数据上，ScaledGD 的
-        5 折平均测试 RMSE 为 \TestRMSEScaled{}。
+        5 折平均测试 RMSE 为 \TestRMSEScaled{}，介于 ALS 与凸方法之间。
 \end{itemize}
