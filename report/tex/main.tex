@@ -1,5 +1,10 @@
-\documentclass[11pt,a4paper]{ctexart}
-\usepackage[margin=2.3cm]{geometry}
+\documentclass[10pt,a4paper]{ctexart}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\setmainfont{TeX Gyre Termes}
+\setsansfont{TeX Gyre Heros}
+\linespread{1.25}
+\pagestyle{plain}
+\setlength{\emergencystretch}{3em}
 \usepackage{amsmath,amssymb,amsfonts,bm}
 \usepackage{amsthm}
 \theoremstyle{plain}
@@ -17,7 +22,15 @@
 \usepackage{algpseudocode}
 \usepackage{enumitem}
 \usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue!60!black,
+  pdftitle={低秩矩阵填充的凸与非凸方法：MovieLens 20M 上的实现、优化与交叉验证},
+  pdfauthor={董艾祺}
+}
 \usepackage{microtype}
 
 \captionsetup{font=small,labelsep=quad}
@@ -36,13 +49,20 @@
 
 \input{macros}
 
-\title{\bfseries 低秩矩阵填充的凸与非凸方法：\\[2pt]
-MovieLens 20M 上的实现、优化与交叉验证}
-\author{最优化课程程序作业}
-\date{\today}
+% ---------------- 统一封面信息 ----------------
+\newcommand{\CoverLogoPath}{assets/xjtu_logo_red.png}
+\newcommand{\CoverHeaderTitle}{最优化课程程序作业}
+\newcommand{\CoverPaperTitle}{低秩矩阵填充的凸与非凸方法}
+\newcommand{\CoverPaperSubtitle}{MovieLens 20M 上的实现、优化与交叉验证}
+\newcommand{\CoverCourseName}{最优化}
+\newcommand{\CoverStudentName}{董艾祺}
+\newcommand{\CoverStudentID}{2243625299}
+\newcommand{\CoverClassName}{大数据 2401}
+\newcommand{\CoverSchoolName}{管理学院}
 
 \begin{document}
-\maketitle
+\input{cover}
+\setcounter{page}{1}
 
 \begin{abstract}
 \noindent

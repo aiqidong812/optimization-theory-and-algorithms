@@ -1,0 +1,105 @@
+% ==============================================================================
+% 统一封面模块（改编自西安交通大学《机器学习II》结课大作业统一封面模板 cover.tex）
+% 设计风格：纯白底面 + 衬线字族 + 全页纯黑文字 + 居中比例
+% 使用方式：在主文档导言区定义 \Cover... 宏，在 \begin{document} 后调用 \input{cover}
+% 编译要求：XeLaTeX
+% ==============================================================================
+
+% 默认兜底信息（若主文档已用 \newcommand 定义，则自动以主文档为准）
+\providecommand{\CoverLogoPath}{assets/xjtu_logo_red.png}
+\providecommand{\CoverHeaderTitle}{最优化课程程序作业}
+\providecommand{\CoverPaperTitle}{在此填写大作业题目}
+\providecommand{\CoverPaperSubtitle}{}
+\providecommand{\CoverCourseName}{最优化}
+\providecommand{\CoverStudentName}{}
+\providecommand{\CoverStudentID}{}
+\providecommand{\CoverClassName}{}
+\providecommand{\CoverSchoolName}{}
+\providecommand{\CoverInstructor}{}
+\providecommand{\CoverDate}{}
+
+% 色彩定义：全页文字与刊头统一纯黑，仅信息栏底线采用浅灰细线
+\definecolor{CoverBlack}{HTML}{000000}
+\definecolor{CoverUnderline}{HTML}{A8A8A8}
+
+% 封面字体体系
+% 1) 粗衬线（主标题、信息栏标签）
+\providecommand{\CoverFontBold}{%
+  \IfFontExistsTF{TeX Gyre Pagella}{\fontspec{TeX Gyre Pagella}\bfseries}{%
+    \IfFontExistsTF{Palatino Linotype}{\fontspec{Palatino Linotype}\bfseries}{\rmfamily\bfseries}}%
+  \IfFontExistsTF{NotoSerifSC-Bold.ttf}{\CJKfontspec[BoldFont=*]{NotoSerifSC-Bold.ttf}}{%
+    \IfFontExistsTF{NotoSerifSC-SemiBold.ttf}{\CJKfontspec[BoldFont=*]{NotoSerifSC-SemiBold.ttf}}{%
+      \IfFontExistsTF{FandolSong-Bold.otf}{\CJKfontspec[BoldFont=*]{FandolSong-Bold.otf}}{\songti}}}%
+}
+
+% 2) 常规衬线（副标题、信息栏内容）
+\providecommand{\CoverFontRegular}{%
+  \IfFontExistsTF{TeX Gyre Pagella}{\fontspec{TeX Gyre Pagella}}{%
+    \IfFontExistsTF{Palatino Linotype}{\fontspec{Palatino Linotype}}{\rmfamily}}%
+  \IfFontExistsTF{NotoSerifSC-Regular.ttf}{\CJKfontspec{NotoSerifSC-Regular.ttf}}{%
+    \IfFontExistsTF{FandolSong-Regular.otf}{\CJKfontspec{FandolSong-Regular.otf}}{\songti}}%
+}
+
+% 3) 半粗衬线（课程大作业标识）
+\providecommand{\CoverFontSemiBold}{%
+  \IfFontExistsTF{TeX Gyre Pagella}{\fontspec{TeX Gyre Pagella}\bfseries}{%
+    \IfFontExistsTF{Palatino Linotype}{\fontspec{Palatino Linotype}\bfseries}{\rmfamily\bfseries}}%
+  \IfFontExistsTF{NotoSerifSC-SemiBold.ttf}{\CJKfontspec[BoldFont=*]{NotoSerifSC-SemiBold.ttf}}{%
+    \IfFontExistsTF{NotoSerifSC-Bold.ttf}{\CJKfontspec[BoldFont=*]{NotoSerifSC-Bold.ttf}}{%
+      \IfFontExistsTF{FandolSong-Bold.otf}{\CJKfontspec[BoldFont=*]{FandolSong-Bold.otf}}{\songti}}}%
+}
+
+% 封面信息行宏
+\providecommand{\CoverInfoRow}[2]{%
+  \noindent
+  {\CoverFontBold\fontsize{13pt}{18pt}\selectfont\ziju{0.08}\textcolor{CoverBlack}{\strut\makebox[3.0cm][l]{#1：}}}%
+  \hspace{0.4cm}%
+  \begin{minipage}[t]{7.8cm}
+    {\CoverFontRegular\fontsize{14pt}{18pt}\selectfont\strut\hspace{0.15em}\textcolor{CoverBlack}{#2}}\\[-0.30em]
+    {\color{CoverUnderline}\rule{\linewidth}{0.5pt}}
+  \end{minipage}\par
+  \vspace{1.25em}%
+}
+
+% 空字段自动隐藏
+\providecommand{\CoverInfoRowIf}[2]{%
+  \if\relax\detokenize\expandafter{#2}\relax\else\CoverInfoRow{#1}{#2}\fi
+}
+
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+
+  % 1. 顶部居中校徽与校名
+  \vspace*{1.9cm}
+  \includegraphics[width=0.68\textwidth]{\CoverLogoPath}
+
+  % 2. 课程大作业标识
+  \vspace{1.55cm}
+  {\CoverFontSemiBold\fontsize{20pt}{28pt}\selectfont\ziju{0.18}\textcolor{CoverBlack}{\CoverHeaderTitle}\par}
+
+  % 3. 大号粗衬线论文主标题
+  \vspace{1.25cm}
+  \begin{minipage}{0.94\textwidth}
+    \centering
+    {\CoverFontBold\fontsize{28pt}{40pt}\selectfont\ziju{0.08}\textcolor{CoverBlack}{\CoverPaperTitle}\par}
+    \if\relax\detokenize\expandafter{\CoverPaperSubtitle}\relax
+    \else
+      \vspace{0.55cm}
+      {\CoverFontRegular\fontsize{15pt}{24pt}\selectfont\ziju{0.04}\textcolor{CoverBlack}{——\;\CoverPaperSubtitle}\par}
+    \fi
+  \end{minipage}\par
+
+  % 4. 个人与课程信息栏
+  \vspace{2.45cm}
+  \begin{minipage}{11.2cm}
+    \CoverInfoRowIf{课程名称}{\CoverCourseName}
+    \CoverInfoRowIf{姓名}{\CoverStudentName}
+    \CoverInfoRowIf{学号}{\CoverStudentID}
+    \CoverInfoRowIf{班级}{\CoverClassName}
+    \CoverInfoRowIf{学院}{\CoverSchoolName}
+    \CoverInfoRowIf{授课教师}{\CoverInstructor}
+  \end{minipage}
+
+  \vfill
+\end{titlepage}

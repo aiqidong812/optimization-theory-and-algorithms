@@ -44,7 +44,7 @@
 \subsection{主要结论}
 \begin{itemize}
   \item 非凸 ALS 在精度与速度上均优于凸核范数方法：测试 RMSE 分别为 \TestRMSEAls{} 与 \TestRMSEConv{}，
-        单折训练时间分别为 \TimeAls{} 与 \TimeConv{}。
+        单折训练时间（5 折均值）分别为 \TimeAls{} 与 \TimeConv{}。
   \item 凸方法在本规模下的瓶颈不是优化算法而是\textbf{正则尺度的病态性}：
         原始评分的核范数被均值项主导（约 $2\times10^{5}$），需要先分离均值（$A\approx\mu+L$），
         否则 $\lambda$ 的可用区间极窄且收敛极慢。

@@ -1,0 +1,52 @@
+{
+ "purpose": "bias + ALS cross-fold confirmation experiment (fold 1-4 confirm; fold 0 exploratory)",
+ "confirm_folds": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "exploratory_fold": 0,
+ "fold_split": {
+  "seed": 2026,
+  "k": 5,
+  "source": "mc.data.make_folds / fold_split"
+ },
+ "als_reference": {
+  "source": "results/runs/als_f{fold}_rank20_lam11.5_alpha0.1.json",
+  "rank": 20,
+  "alpha": 0.1,
+  "lam_r": 11.5,
+  "max_sweeps": 20
+ },
+ "bias_ridge": {
+  "lam_b": 3.0,
+  "n_iter": 15
+ },
+ "bias_als": {
+  "rank": 20,
+  "alpha": 0.1,
+  "lam_r": 11.5,
+  "lam_b": [
+   3.0,
+   10.0,
+   30.0
+  ],
+  "max_sweeps": 20,
+  "tol": 1e-05,
+  "seed": 0,
+  "bias_warmup": 10,
+  "init": "residual-spectral",
+  "early_stop": "|obj_prev-obj| <= tol*|obj_prev|"
+ },
+ "evaluation": {
+  "clip": [
+   0.5,
+   5.0
+  ],
+  "metric": "RMSE",
+  "test": "fold_split test fold"
+ },
+ "outputs": "results/exploratory/{bias,biasals}_f{fold}_*.json",
+ "command": "python -m scripts.bias_cv --folds 1 2 3 4 --lamb-grid 3 10 30"
+}

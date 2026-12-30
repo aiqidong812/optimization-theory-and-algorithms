@@ -152,7 +152,7 @@ $\lambda=0$、无缩放投影、120 次迭代预算），结论仅限于该设�
 \label{fig:time}
 \end{figure}
 
-图~\ref{fig:time} 与表~\ref{tab:cv} 的时间列显示：非凸 ALS 单折约 \TimeAls{}，
+图~\ref{fig:time} 与表~\ref{tab:cv} 的时间列（单折训练时间的 5 折均值，括号内为单折范围）显示：非凸 ALS 单折约 \TimeAls{}，
 ScaledGD 约 \TimeScaled{}，凸方法约 \TimeConv{}；ALS 与凸方法相差约 \TimeRatio{} 倍。
 原因在于三者的每步代价结构不同：
 \begin{itemize}

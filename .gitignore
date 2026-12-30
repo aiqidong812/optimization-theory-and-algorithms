@@ -14,3 +14,7 @@ report/tex/*.toc
 
 # 试跑/废弃记录
 results/deprecated/
+
+# 本地会话残留
+.Rhistory
+chat.log

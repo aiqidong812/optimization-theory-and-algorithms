@@ -14,7 +14,8 @@
 │   ├── mc/
 │   │   ├── data.py           # 数据读取、编码、5 折划分
 │   │   ├── linalg.py         # 低秩+稀疏算子、随机化 SVD、观测位取值
-│   │   └── models.py         # SoftImpute（FISTA）、ALS、ScaledGD/GD、偏置基线
+│   │   ├── models.py         # SoftImpute（FISTA）、ALS、ScaledGD/GD、偏置基线
+│   │   └── bias_lowrank.py   # 探索：BiasRidge 与 BiasALS（不改动 models.py）
 │   ├── cfg_cv.json           # 凸方法 / ALS 的 5 折配置（另含凸 α=0.05 第 1 折探查 1 条）
 │   ├── cfg_bias.json         # 偏置基线 5 折配置
 │   ├── cfg_cv_scaledgd.json  # ScaledGD 的 5 折配置 + GD 消融配置
@@ -31,16 +32,25 @@
 │       ├── study.py          # 实验驱动（5 折 CV，可断点续跑）
 │       ├── summarize.py      # 汇总为 CSV
 │       ├── make_tables.py    # 生成 LaTeX 表格与正文宏
-│       └── make_figures.py   # 生成图（PDF/PNG）
+│       ├── make_figures.py   # 生成图（PDF/PNG）
+│       ├── verify_bias.py    # 探索：BiasRidge/BiasALS 正确性校验
+│       ├── bias_probe.py     # 探索：第 1 折偏置模型探查
+│       ├── bias_summary.py   # 探索：汇总为 SUMMARY.md
+│       ├── bias_cv.py        # 探索：偏置+ALS 跨折确认（第 2–5 折）
+│       ├── bias_cv_report.py # 探索：生成 BIAS_ALS_CV_REPORT.md
+│       └── diag_softimpute.py # 探索：Soft-Impute 收敛诊断
 ├── results/
 │   ├── runs/*.json           # 每次运行的完整记录（含逐迭代历史、奇异值谱）
 │   ├── archive_pre_fix/      # 修订前 ScaledGD/GD 的 18 个原始记录（仅作溯源对照，不参与汇总）
 │   ├── illcond.json          # 条件数合成实验的逐迭代误差曲线
 │   ├── tables/*.tex          # 论文表格
+│   ├── exploratory/          # 探索实验：配置、结果 JSON、NOTES.md、BIAS_ALS_CV_REPORT.md（不进入正文）
 │   └── cv_summary.csv        # 5 折汇总
 ├── figures/                  # 论文用图（fig_*.pdf 供报告编译，fig_*.png 供网页预览）
 ├── report/tex/               # 报告 LaTeX 源与编译好的 main.pdf
-│                             # （sec5_scaledgd.tex 为 ScaledGD 理论与算法一节）
+│   ├── cover.tex             # 统一封面（课程、姓名、学号、班级、学院）
+│   ├── assets/xjtu_logo_red.png
+│   └── sec5_scaledgd.tex     # ScaledGD 理论与算法一节
 └── AUDIT_REPORT.md           # 定向审查与修订报告（问题清单、修改与验证记录）
 ```
 
@@ -82,6 +92,13 @@ python -m scripts.summarize
 python -m scripts.make_tables
 python -m scripts.make_figures
 
+# 5b) 探索实验（只写入 results/exploratory/，不影响正式结果与论文）
+python -m scripts.verify_bias
+python -m scripts.bias_probe --stage all --lamb-grid 1 3 10 30 100
+python -m scripts.bias_cv --folds 1 2 3 4 --lamb-grid 3 10 30
+python -m scripts.bias_cv_report
+python -m scripts.diag_softimpute --max-iter 50
+
 # 6) 编译报告
 cd ../report/tex
 xelatex main.tex; xelatex main.tex
@@ -105,12 +122,12 @@ xelatex main.tex; xelatex main.tex
 
 ## 结果（5 折交叉验证，测试 RMSE）
 
-| 方法 | 折1 | 折2 | 折3 | 折4 | 折5 | 均值 ± 标准差 | 单折时间 |
+| 方法 | 折1 | 折2 | 折3 | 折4 | 折5 | 均值 ± 标准差 | 单折时间（5 折均值，范围） |
 |---|---|---|---|---|---|---|---|
-| 偏置基线 $\mu+b_u+b_i$ | 0.8573 | 0.8577 | 0.8575 | 0.8574 | 0.8581 | **0.8576** ± 0.0003 | 0.4 min |
-| 凸：核范数 Soft-Impute（$\alpha=0.1$, $r_{\max}=80$） | 0.8219 | 0.8224 | 0.8223 | 0.8219 | 0.8231 | **0.8223** ± 0.0005 | 8.5 min |
-| 非凸：ALS（$r=20$, $\alpha=0.1$） | 0.7914 | 0.7918 | 0.7918 | 0.7915 | 0.7922 | **0.7917** ± 0.0003 | 1.9 min |
-| 非凸：ScaledGD（$r=20$, $\eta=0.008$, 100 次迭代） | 0.7955 | 0.7961 | 0.7958 | 0.7958 | 0.7966 | **0.7959** ± 0.0004 | 11.9 min |
+| 偏置基线 $\mu+b_u+b_i$ | 0.8573 | 0.8577 | 0.8575 | 0.8574 | 0.8581 | **0.8576** ± 0.0003 | 0.4 min（0.2–0.7） |
+| 凸：核范数 Soft-Impute（$\alpha=0.1$, $r_{\max}=80$） | 0.8219 | 0.8224 | 0.8223 | 0.8219 | 0.8231 | **0.8223** ± 0.0005 | 8.5 min（7.2–13.3） |
+| 非凸：ALS（$r=20$, $\alpha=0.1$） | 0.7914 | 0.7918 | 0.7918 | 0.7915 | 0.7922 | **0.7917** ± 0.0003 | 1.9 min（1.9–2.1） |
+| 非凸：ScaledGD（$r=20$, $\eta=0.008$, 100 次迭代） | 0.7955 | 0.7961 | 0.7958 | 0.7958 | 0.7966 | **0.7959** ± 0.0004 | 11.9 min（10.0–13.5） |
 
 另外两组对照（`results/tables/tab_ablation.tex`、`tab_illcond.tex`）：
 第 1 折同初始化同正则下，100 次迭代后 ScaledGD 测试 RMSE 0.7955、GD 0.7973，
@@ -120,6 +137,22 @@ $10^{-3}$ 相对误差只需 34/33/34/36 次迭代，GD 在 $\kappa\ge5$ 时 120
 数据来源 `results/cv_summary.csv`（由 `src/scripts/make_figures.py` 从 `results/runs/*.json` 生成，
 `summarize.py` 另产出 `cv_table.csv` / `summary_all.csv`）；
 表格与正文数字由 `src/scripts/make_tables.py` 同步生成，报告见 `report/tex/main.pdf`。
+
+## 探索实验：偏置 + ALS（不进入正式论文）
+
+为检验在 ALS 中加入用户/物品偏置（$X=\mu+b_u+b_i+UV^\top$）是否带来稳定收益，
+在不修改 `src/mc/models.py` 与 `results/runs/` 的前提下另做了小规模对照实验，
+代码见 `src/mc/bias_lowrank.py` 与 `src/scripts/bias_*.py`、`verify_bias.py`、`diag_softimpute.py`，
+结果与报告全部在 `results/exploratory/`（完整报告：`results/exploratory/BIAS_ALS_CV_REPORT.md`）。
+
+- 协议：保持 ALS 的 $r=20$、$\alpha=0.1$、$\lambda_r=11.5$、20 sweeps 不变；fold 1（代码中的 `fold=0`）
+  已用于 $\lambda_b$ 探索，标为探索折；主要确认结果只报 fold 2–5（代码中的 `fold=1..4`）。
+- 确认折（fold 2–5）平均测试 RMSE：ALS 0.7918，BiasALS $\lambda_b=3$ **0.7883**（4/4 折改善，
+  平均 −0.00345，约 +0.435%），$\lambda_b=10$ 0.7885，$\lambda_b=30$ 0.7890；
+  BiasRidge（$\lambda_b=3$）为 0.8573，仅偏置模型远差于 ALS。
+- 训练 RMSE 与测试 RMSE 同向改善（确认折平均 −0.00891）；$\lambda_b\in\{3,10,30\}$ 折内极差
+  ≤ 0.0008；干净运行下 BiasALS 耗时约为 ALS 的 1.2 倍，20 sweeps 均跑满（tol $=10^{-5}$ 未触发早停）。
+- 该实验仅作为探索记录，未改动正式算法、正式 5 折结果、论文正文与表格宏。
 
 ## 已知局限
 
@@ -138,3 +171,5 @@ $10^{-3}$ 相对误差只需 34/33/34/36 次迭代，GD 在 $\kappa\ge5$ 时 120
 7. ScaledGD/GD 的 18 条记录曾因迭代记账错位（训练 RMSE 记录的是更新前状态）
    被归档到 `results/archive_pre_fix/` 并用修复后的代码全部重跑；测试 RMSE 等精度指标
    与归档值一致（差异 < 1e-9），详见 `AUDIT_REPORT.md`。
+8. 单折耗时为实际墙钟时间，受 BLAS 线程调度与系统负载影响可在不同折或批次间相差数倍
+   （表 5 括号内给出单折范围，如凸方法第 1 折 795 s、其余折 433–454 s），时间比较只具量级意义。

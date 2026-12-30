@@ -7,7 +7,7 @@
 
 \paragraph{精度与效率。}
 5 折平均测试 RMSE 依次为：偏置基线 \TestRMSEBias{}、凸核范数方法 \TestRMSEConv{}、
-ALS（$r=20$）\TestRMSEAls{}、ScaledGD \TestRMSEScaled{}；单折训练时间分别约为
+ALS（$r=20$）\TestRMSEAls{}、ScaledGD \TestRMSEScaled{}；单折训练时间（5 折均值）分别约为
 凸方法 \TimeConv{}、ALS \TimeAls{}、ScaledGD \TimeScaled{}。基于显式秩分解的两种非凸方法
 精度均高于凸松弛；其中 ALS 比凸方法低 \TestRMSELower{}、比偏置基线低 \TestRMSELowerBias{}，
 训练时间约为凸方法的 $1/\TimeRatio$，在本数据上精度与速度同时占优。ScaledGD 以更低的单步代价

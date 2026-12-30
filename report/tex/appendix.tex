@@ -31,6 +31,10 @@
   \item \texttt{scripts/make\_tables.py}、\texttt{scripts/make\_figures.py}：
         从 JSON 直接生成正文表格、正文宏（\texttt{macros.tex}）与图，
         避免手工抄写数字造成的不一致。
+  \item 探索性实验（\texttt{mc/bias\_lowrank.py}、\texttt{scripts/verify\_bias.py} 等）：
+        偏置模型 BiasRidge/BiasALS 与 Soft-Impute 收敛诊断，结果只写入
+        \texttt{results/exploratory/}，不参与正文表格；完整报告见该目录下的
+        \texttt{BIAS\_ALS\_CV\_REPORT.md}。
 \end{itemize}
 
 复现命令（Windows PowerShell，工作目录为项目根目录）：
@@ -54,6 +58,11 @@ python -m scripts.summarize
 python -m scripts.make_tables
 python -m scripts.make_figures
 
+# 探索实验（只写 results/exploratory/，不影响正式结果）
+python -m scripts.verify_bias
+python -m scripts.bias_cv --folds 1 2 3 4 --lamb-grid 3 10 30
+python -m scripts.bias_cv_report
+
 cd ../report/tex
 xelatex main.tex && xelatex main.tex
 \end{verbatim}
@@ -69,7 +78,8 @@ xelatex main.tex && xelatex main.tex
 
 \section{单折训练耗时的来源}
 
-表~\ref{tab:cv} 的时间只统计"求解 + 评估"，不含数据读取（约 9\,s）。
+表~\ref{tab:cv} 的时间只统计"求解 + 评估"，不含数据读取（约 9\,s）；
+表中给出 5 折均值，括号内为单折最小--最大范围。
 凸方法每次迭代的代价由三部分组成：随机化 SVD 的若干次稀疏 matvec
 （$1.6\times10^{7}$ 个非零元，$r_{\max}=80$ 时约 $0.8$\,s/列块）、
 构造填充矩阵时的 $|\Omega|\cdot r$ 次乘加、以及测试集的 RMSE 评估。

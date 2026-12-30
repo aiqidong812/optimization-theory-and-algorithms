@@ -72,14 +72,16 @@ def tab_main(runs, out):
         _, v, mean, std = item
         rm = [d["test_rmse"] for d in v]
         unm = float(np.mean([d["test_rmse_unclipped"] for d in v]))
-        tm = np.mean([d["time_s"] for d in v]) / 60
+        ts = [d["time_s"] / 60 for d in v]
+        tm, t_lo, t_hi = np.mean(ts), min(ts), max(ts)
         rows.append(" & ".join([name, hp] + [fmt(x) for x in rm] +
-                               [f"{fmt(mean)} $\\pm$ {fmt(std)}", fmt(unm), f"{tm:.1f}"]))
+                               [f"{fmt(mean)} $\\pm$ {fmt(std)}", fmt(unm),
+                                f"{tm:.1f} ({t_lo:.1f}--{t_hi:.1f})"]))
     body = "\\\\\n".join(r.rstrip("\\") for r in rows)
     out.write_text(rf"""\begin{{table}}[htbp]
 \centering
 \caption{{5 折交叉验证 RMSE（预测截断到 $[0.5,5]$；"不截断"列为不截断预测的 5 折均值；
-时间为单折平均训练时间。第 1 折参与选参，第 2--5 折未参与选参）}}
+时间为单折训练时间的 5 折均值，括号内为单折范围，单位 min。第 1 折参与选参，第 2--5 折未参与选参）}}
 \label{{tab:cv}}
 \footnotesize
 \setlength{{\tabcolsep}}{{3pt}}
