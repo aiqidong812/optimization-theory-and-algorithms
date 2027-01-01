@@ -332,7 +332,7 @@ ScaledGD 5 折重跑耗时 [601.4, 616.8, 789.4, 750.5, 810.2] s，均值 713.7 
 ## 9. BiasALS 纳入正式报告的补充修订（2027-01-01）
 
 ### 已更新的正式源文件
-- 摘要：加入 BiasALS 扩展实验及 fold 1--4 确认结果（ALS 0.7918 → BiasALS 0.7883，约 0.44%）。
+- 摘要：加入 BiasALS 扩展实验及折 2--5（脚本 fold 1--4）确认结果（ALS 0.7918 → BiasALS 0.7883，约 0.44%）。
 - 第 1 节：将偏置增强模型列为补充扩展，不替代 Soft-Impute、ALS、ScaledGD 三种主体求解器。
 - 第 4 节：补充 BiasALS 模型目标函数、用户/物品偏置闭式更新、低秩因子更新关系及初始化说明。
 - 第 5 节：补充五折协议、超参数选择折、确认折、相同迭代预算和计时限制。
@@ -340,16 +340,15 @@ ScaledGD 5 折重跑耗时 [601.4, 616.8, 789.4, 750.5, 810.2] s，均值 713.7 
 - 第 7 节：更新主要发现、局限与结论。
 - README：更新实验状态与复现结果说明。
 
-### 尚未完成的构建验证
-本轮通过 GitHub 文件接口更新 LaTeX 源文件与结果表；当前执行环境无法确认 XeLaTeX 可用，因此尚未重新生成 report/tex/main.pdf，也未声称完成 PDF 编译验证。必须在安装 XeLaTeX/ctex 的环境中执行：
+### PDF 构建验证（2027-01-01 完成）
+在本地 XeLaTeX 环境执行两遍 `xelatex main.tex`（均退出码 0），重新生成 `report/tex/main.pdf`，共 23 页（含统一封面 1 页）。
 
-```bash
-cd report/tex
-xelatex main.tex
-xelatex main.tex
-```
-
-随后检查 PDF 页数、表格分页、交叉引用、公式和日志中的 undefined reference / overfull / missing character。在完成这一步之前，仓库原有 main.pdf 仍是上一版，不能作为包含 BiasALS 的最终提交版。
+- 编译日志：无 Overfull、无 undefined reference、无需再次 Rerun 的警告。
+- 首次编译发现并修复一处 `\paragraph` 缺失右花括号的语法错误（`sec7_conclusion.tex`）。
+- 统一折号口径：正文（摘要、第 1/5/6/7 节）与 `README.md` 统一为“探索折 = 折 1（脚本 fold 0）、确认折 = 折 2--5（脚本 fold 1--4）”，与 `tab_main`/`tab_biasals` 表头一致；英文 `fold` 仅用于标注脚本参数映射。
+- 修正结论段一处主语归属歧义（“对条件数不敏感”应属 ScaledGD 而非 BiasALS）。
+- 目视检查：第 4.4 节公式 (15)(16) 与偏置闭式更新显示正常；表 6（`tab_biasals.tex`）完整位于版心内、未跨页；第 7 节结论页排版正常。
+- 数值核对：`tab_biasals.tex` 的逐折 RMSE、均值（ALS 0.7918、BiasALS 0.7883）与配对差（−0.00345）均由 `results/runs/als_f*_rank20_lam11.5_alpha0.1.json` 与 `results/exploratory/biasals_f*_rank20_lamr11.5_lamb3.json` 复算一致；`verify_results.py` 整体 OK。
 
 ### 本次变更范围
-未重跑 MovieLens 20M 全量实验；未修改原始 ALS、Soft-Impute、ScaledGD 算法代码和既有实验 JSON。BiasALS 的原始逐折数据与探索报告保留在 results/exploratory/，新增正式汇总表位于 results/tables/tab_biasals.tex。本次为直接更新 main 的多文件提交，尚未做 PDF 构建验证。
+未重跑 MovieLens 20M 全量实验；未修改原始 ALS、Soft-Impute、ScaledGD 算法代码和既有实验 JSON。BiasALS 的原始逐折数据与探索报告保留在 results/exploratory/，新增正式汇总表位于 results/tables/tab_biasals.tex。本次为直接更新 main 的多文件提交，PDF 已在本地重新编译并验证后同步到仓库。

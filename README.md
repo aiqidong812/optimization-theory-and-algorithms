@@ -180,7 +180,7 @@ $10^{-3}$ 相对误差只需 34/33/34/36 次迭代，GD 在 $\kappa\ge5$ 时 120
 BiasALS 在原始 ALS 的低秩项上加入用户/物品偏置，采用
 $\hat A_{ij}=\mu+b_u^{(i)}+b_i^{(j)}+u_i^\top v_j$。
 参数为 $r=20,\lambda_r=11.5,\lambda_b=3$，最多 20 sweeps。
-$\lambda_b=3$ 在 fold 0 探索选定，主要确认结果为 fold 1--4：
+$\lambda_b=3$ 在探索折（脚本 fold 0，正文第 1 折）选定，主要确认结果为折 2–5（脚本 fold 1--4）：
 原始 ALS 平均 RMSE 0.7918，BiasALS 为 0.7883，四折均改善，平均相对改善约 0.435%。
 五折完整逐折结果、$\lambda_b$ 敏感性、配对差与计时限制见
 [\`results/exploratory/BIAS_ALS_CV_REPORT.md\`](results/exploratory/BIAS_ALS_CV_REPORT.md)；
