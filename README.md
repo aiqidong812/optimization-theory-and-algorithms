@@ -1,4 +1,4 @@
-# MovieLens 20M 低秩矩阵填充：凸（核范数）与非凸（ALS / ScaledGD）方法
+# MovieLens 20M 低秩矩阵填充：Soft-Impute、ALS、ScaledGD 与 BiasALS 扩展
 
 最优化课程程序作业的实现代码、实验结果与报告。
 
