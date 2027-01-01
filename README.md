@@ -44,7 +44,7 @@
 │   ├── archive_pre_fix/      # 修订前 ScaledGD/GD 的 18 个原始记录（仅作溯源对照，不参与汇总）
 │   ├── illcond.json          # 条件数合成实验的逐迭代误差曲线
 │   ├── tables/*.tex          # 论文表格
-│   ├── exploratory/          # 探索实验：配置、结果 JSON、NOTES.md、BIAS_ALS_CV_REPORT.md（不进入正文）
+│   ├── exploratory/          # BiasALS 参数探索与逐折原始记录（汇总结果已纳入正式正文）
 │   └── cv_summary.csv        # 5 折汇总
 ├── figures/                  # 论文用图（fig_*.pdf 供报告编译，fig_*.png 供网页预览）
 ├── report/tex/               # 报告 LaTeX 源与编译好的 main.pdf
@@ -138,7 +138,7 @@ $10^{-3}$ 相对误差只需 34/33/34/36 次迭代，GD 在 $\kappa\ge5$ 时 120
 `summarize.py` 另产出 `cv_table.csv` / `summary_all.csv`）；
 表格与正文数字由 `src/scripts/make_tables.py` 同步生成，报告见 `report/tex/main.pdf`。
 
-## 探索实验：偏置 + ALS（不进入正式论文）
+## 扩展实验：BiasALS（已纳入正式报告源文件）
 
 为检验在 ALS 中加入用户/物品偏置（$X=\mu+b_u+b_i+UV^\top$）是否带来稳定收益，
 在不修改 `src/mc/models.py` 与 `results/runs/` 的前提下另做了小规模对照实验，
@@ -152,7 +152,7 @@ $10^{-3}$ 相对误差只需 34/33/34/36 次迭代，GD 在 $\kappa\ge5$ 时 120
   BiasRidge（$\lambda_b=3$）为 0.8573，仅偏置模型远差于 ALS。
 - 训练 RMSE 与测试 RMSE 同向改善（确认折平均 −0.00891）；$\lambda_b\in\{3,10,30\}$ 折内极差
   ≤ 0.0008；干净运行下 BiasALS 耗时约为 ALS 的 1.2 倍，20 sweeps 均跑满（tol $=10^{-5}$ 未触发早停）。
-- 该实验仅作为探索记录，未改动正式算法、正式 5 折结果、论文正文与表格宏。
+- BiasALS 已作为原始 ALS 的扩展对照纳入正式报告；不替代 Soft-Impute、ALS、ScaledGD 三种主体求解器。
 
 ## 已知局限
 
@@ -173,3 +173,18 @@ $10^{-3}$ 相对误差只需 34/33/34/36 次迭代，GD 在 $\kappa\ge5$ 时 120
    与归档值一致（差异 < 1e-9），详见 `AUDIT_REPORT.md`。
 8. 单折耗时为实际墙钟时间，受 BLAS 线程调度与系统负载影响可在不同折或批次间相差数倍
    （表 5 括号内给出单折范围，如凸方法第 1 折 795 s、其余折 433–454 s），时间比较只具量级意义。
+
+
+### BiasALS 正式报告结果（补充模型，不替代主体求解器）
+
+BiasALS 在原始 ALS 的低秩项上加入用户/物品偏置，采用
+$\hat A_{ij}=\mu+b_u^{(i)}+b_i^{(j)}+u_i^\top v_j$。
+参数为 $r=20,\lambda_r=11.5,\lambda_b=3$，最多 20 sweeps。
+$\lambda_b=3$ 在 fold 0 探索选定，主要确认结果为 fold 1--4：
+原始 ALS 平均 RMSE 0.7918，BiasALS 为 0.7883，四折均改善，平均相对改善约 0.435%。
+五折完整逐折结果、$\lambda_b$ 敏感性、配对差与计时限制见
+[\`results/exploratory/BIAS_ALS_CV_REPORT.md\`](results/exploratory/BIAS_ALS_CV_REPORT.md)；
+正式正文的汇总表见 [\`results/tables/tab_biasals.tex\`](results/tables/tab_biasals.tex)。
+
+BiasALS 与 ALS 均跑满 20 sweeps，未触发 $10^{-5}$ 早停阈值；计时来自不同批次且存在系统负载异常，
+因此时间只作量级参考，不作为精确性能比较。
