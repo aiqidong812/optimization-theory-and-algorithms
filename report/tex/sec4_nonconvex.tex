@@ -93,6 +93,44 @@ $f$ 的任意局部极小 $X$ 满足 $f(X)=0$，从而 $XX^\top=ZZ^\top=M$。
 见算法~\ref{alg:als} 第 1 行）与\textbf{随机初始化}（独立高斯，固定种子）启动 ALS，
 比较最终测试 RMSE 与收敛轨迹（结果见第~\ref{sec:init}~节）。
 
+\subsection{偏置增强的扩展模型：BiasALS}
+原始 ALS 使用 $\hat A_{ij}=\mu+u_i^\top v_j$，将评分变化全部交由低秩交互项解释。
+显式反馈评分还可能包含用户的宽严倾向与物品的整体受欢迎程度。为分离这两类系统性效应，
+在原始模型中加入用户偏置 $b_u^{(i)}$ 和物品偏置 $b_i^{(j)}$：
+\begin{equation}
+\hat A_{ij}=\mu+b_u^{(i)}+b_i^{(j)}+u_i^\top v_j.
+\label{eq:bias-als-pred}
+\end{equation}
+对应的正则化最小二乘目标为
+\begin{equation}
+\begin{aligned}
+\min_{b_u,b_i,U,V}\quad&
+\sum_{(i,j)\in\Omega}
+\left(A_{ij}-\mu-b_u^{(i)}-b_i^{(j)}-u_i^\top v_j\right)^2\\
+&+\lambda_b\left(\|b_u\|_2^2+\|b_i\|_2^2\right)
++\lambda_r\left(\|U\|_F^2+\|V\|_F^2\right).
+\end{aligned}
+\label{eq:bias-als-objective}
+\end{equation}
+其中 $\mu$ 为训练集评分均值，$\lambda_b$ 与 $\lambda_r$ 分别控制偏置项和低秩因子的岭正则强度。
+固定其余变量时，各参数块均对应带岭正则的最小二乘问题。用户偏置的闭式更新为
+\[
+b_u^{(i)}=
+\frac{\sum_{j\in\Omega_i}(A_{ij}-\mu-b_i^{(j)}-u_i^\top v_j)}
+{|\Omega_i|+\lambda_b},
+\]
+物品偏置更新对称地为
+\[
+b_i^{(j)}=
+\frac{\sum_{i\in\Omega^j}(A_{ij}-\mu-b_u^{(i)}-u_i^\top v_j)}
+{|\Omega^j|+\lambda_b}.
+\]
+更新偏置后，令残差 $R_{ij}=A_{ij}-\mu-b_u^{(i)}-b_i^{(j)}$（仅在观测位置定义），
+再按式~\eqref{eq:als-row} 对 $U,V$ 做原有 ALS 闭式更新。因此 BiasALS 是对原始 ALS 的块坐标扩展：
+每轮依次更新 $b_u,b_i,U,V$，每个块更新均精确最小化固定其他变量后的目标，算法不改变 ALS 的低秩因子求解机制。
+实验实现先进行 10 轮纯偏置热身，再对偏置残差做谱初始化。该扩展增加了 $m+n$ 个偏置参数，
+收益需与额外计算成本一并报告；它不构成新的全局收敛保证。
+
 \subsection{与凸方法的关系}
 (P$_3$) 与 (P$_2$) 的联系在于核范数的变分表示
 \begin{equation}
