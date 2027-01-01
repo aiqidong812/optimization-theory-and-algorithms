@@ -91,6 +91,16 @@ ScaledGD 记账对齐：末次记录与独立复算之差 & \multicolumn{2}{c}{$
         第~\ref{sec:results}~节另行给出未参与选参的第 2--5 折均值作为对照。
 \end{itemize}
 
+\subsection{偏置增强模型的比较协议}
+BiasALS 使用与原始 ALS 相同的五折划分（随机种子 2026）、秩 $r=20$、低秩岭正则
+$\lambda_r=11.5$、最多 20 次 sweep、停止阈值 $10^{-5}$、随机种子 0，以及相同的
+$[0.5,5]$ 预测截断和测试 RMSE 计算。BiasALS 额外使用偏置热身 10 轮，并在偏置残差上进行谱初始化；
+偏置正则 $\lambda_b=3$ 由 fold 0 的探索网格选定，随后固定用于 fold 1--4 的确认比较。
+因此 fold 0 仅作为探索结果，主要结论报告未参与 $\lambda_b$ 选择的 fold 1--4，同时附列五折结果。
+该设计并非嵌套交叉验证，五折均值仍包含一次参与选参的折，不能解释为完全独立的泛化估计。
+原始 ALS 与 BiasALS 的耗时来自不同运行批次且存在系统负载异常，故时间仅作量级参考。
+完整逐折记录与敏感性分析见仓库 \url{https://github.com/aiqidong812/optimization-theory-and-algorithms}。
+
 \subsection{条件数合成实验协议}
 为在理论假设（独立均匀 Bernoulli 观测、$\mu$-非相干真值、无噪声）所刻画的设定下
 考察"收敛率与 $\kappa$ 无关"这一性质，另做一组小规模合成实验（脚本 \texttt{scripts/illcond.py}）：
