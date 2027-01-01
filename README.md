@@ -15,7 +15,7 @@
 │   │   ├── data.py           # 数据读取、编码、5 折划分
 │   │   ├── linalg.py         # 低秩+稀疏算子、随机化 SVD、观测位取值
 │   │   ├── models.py         # SoftImpute（FISTA）、ALS、ScaledGD/GD、偏置基线
-│   │   └── bias_lowrank.py   # 探索：BiasRidge 与 BiasALS（不改动 models.py）
+│   │   └── bias_lowrank.py   # BiasRidge 基线与 BiasALS 偏置增强模型（独立于 models.py）
 │   ├── cfg_cv.json           # 凸方法 / ALS 的 5 折配置（另含凸 α=0.05 第 1 折探查 1 条）
 │   ├── cfg_bias.json         # 偏置基线 5 折配置
 │   ├── cfg_cv_scaledgd.json  # ScaledGD 的 5 折配置 + GD 消融配置
@@ -92,7 +92,7 @@ python -m scripts.summarize
 python -m scripts.make_tables
 python -m scripts.make_figures
 
-# 5b) 探索实验（只写入 results/exploratory/，不影响正式结果与论文）
+# 5b) BiasALS 扩展实验（结果原始记录写入 results/exploratory/，汇总已纳入正式报告）
 python -m scripts.verify_bias
 python -m scripts.bias_probe --stage all --lamb-grid 1 3 10 30 100
 python -m scripts.bias_cv --folds 1 2 3 4 --lamb-grid 3 10 30
