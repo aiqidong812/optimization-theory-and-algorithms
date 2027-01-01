@@ -325,3 +325,31 @@ ScaledGD 5 折重跑耗时 [601.4, 616.8, 789.4, 750.5, 810.2] s，均值 713.7 
 - `origin` 为 `https://gh-proxy.com/https://github.com/aiqidong812/optimization-theory-and-algorithms.git`（gh-proxy 镜像），本地 `main` 跟踪 `origin/main`。
 - 提交 1–3 在本地 `main` 上顺序创建后执行 `git push origin main`（未强制推送、未改写已有提交）；推送后 `git ls-remote origin main` 的远端 `refs/heads/main` 与本地 `HEAD` 相同，`git status` 干净。
 - 修订前后全部差异可用 `git diff 6c1e75b..HEAD --stat` 复核。
+
+
+---
+
+## 9. BiasALS 纳入正式报告的补充修订（2027-01-01）
+
+### 已更新的正式源文件
+- 摘要：加入 BiasALS 扩展实验及 fold 1--4 确认结果（ALS 0.7918 → BiasALS 0.7883，约 0.44%）。
+- 第 1 节：将偏置增强模型列为补充扩展，不替代 Soft-Impute、ALS、ScaledGD 三种主体求解器。
+- 第 4 节：补充 BiasALS 模型目标函数、用户/物品偏置闭式更新、低秩因子更新关系及初始化说明。
+- 第 5 节：补充五折协议、超参数选择折、确认折、相同迭代预算和计时限制。
+- 第 6 节：新增 tab_biasals.tex 逐折配对表和结果解释，区分 BiasRidge 与 BiasALS。
+- 第 7 节：更新主要发现、局限与结论。
+- README：更新实验状态与复现结果说明。
+
+### 尚未完成的构建验证
+本轮通过 GitHub 文件接口更新 LaTeX 源文件与结果表；当前执行环境无法确认 XeLaTeX 可用，因此尚未重新生成 report/tex/main.pdf，也未声称完成 PDF 编译验证。必须在安装 XeLaTeX/ctex 的环境中执行：
+
+```bash
+cd report/tex
+xelatex main.tex
+xelatex main.tex
+```
+
+随后检查 PDF 页数、表格分页、交叉引用、公式和日志中的 undefined reference / overfull / missing character。在完成这一步之前，仓库原有 main.pdf 仍是上一版，不能作为包含 BiasALS 的最终提交版。
+
+### 本次变更范围
+未重跑 MovieLens 20M 全量实验；未修改原始 ALS、Soft-Impute、ScaledGD 算法代码和既有实验 JSON。BiasALS 的原始逐折数据与探索报告保留在 results/exploratory/，新增正式汇总表位于 results/tables/tab_biasals.tex。本次为直接更新 main 的多文件提交，尚未做 PDF 构建验证。
