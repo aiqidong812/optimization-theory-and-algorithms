@@ -1,0 +1,17 @@
+\begin{table}[htbp]
+\centering
+\caption{原始 ALS 与偏置增强 BiasALS 的逐折测试 RMSE（预测截断到 $[0.5,5]$）}
+\label{tab:biasals}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+方法 & 折1（探索） & 折2 & 折3 & 折4 & 折5 & 均值（折2--5）\\
+\midrule
+ALS & 0.7914 & 0.7918 & 0.7918 & 0.7915 & 0.7922 & 0.7918\\
+BiasALS ($\lambda_b=3$) & 0.7879 & 0.7883 & 0.7884 & 0.7882 & 0.7886 & 0.7883\\
+\midrule
+配对差（BiasALS--ALS） & -0.00346 & -0.00350 & -0.00343 & -0.00328 & -0.00357 & -0.00345\\
+\bottomrule
+\end{tabular}
+\end{table}
